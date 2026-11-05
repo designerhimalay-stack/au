@@ -1,0 +1,61 @@
+/* Tech marks and chips — 20px marks; chips are the site's pill language at 32px. */
+
+.mark {
+  display: inline-block;
+  flex: none;
+  height: 18px;
+  object-fit: contain;
+  width: 18px;
+}
+
+.mono {
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+}
+
+/* No mark available: a solid ink tile with the product's initials, sized to
+   the mark (container units), so it reads as a deliberate badge at any size. */
+.monogram {
+  align-items: center;
+  background: var(--brand-ink);
+  border-radius: 26%;
+  color: #ffffff;
+  container-type: size;
+  display: inline-flex;
+  font-family: var(--ff-inter);
+  font-weight: 700;
+  justify-content: center;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.monogram > span {
+  font-size: 44cqi;
+}
+
+.chip {
+  align-items: center;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  color: var(--fg-soft);
+  display: inline-flex;
+  font-family: var(--ff-inter);
+  font-size: 13px;
+  font-weight: 500;
+  gap: 8px;
+  height: 32px;
+  letter-spacing: -0.02em;
+  padding: 0 12px 0 8px;
+  white-space: nowrap;
+}
+
+.chip .mark {
+  height: 16px;
+  width: 16px;
+}

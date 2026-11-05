@@ -1,0 +1,129 @@
+/* Panels: card radius 32, 8px frame; dark panel 5/12 | divided list 7/12. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group {
+  background: var(--card);
+  border-radius: 32px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  padding: 8px;
+}
+
+.flip .panel {
+  order: 2;
+}
+
+/* The panel takes its list's height (grid stretch), with the name and pitch at its foot. */
+.panel {
+  background: var(--brand-dark);
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 36px;
+}
+
+.panelTitle {
+  color: #ffffff;
+  font-family: var(--ff-inter);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+  margin: 0 0 14px;
+}
+
+.panelText {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  padding: 12px 32px;
+}
+
+.row {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowTitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 0 0 4px;
+  transition: color 0.4s var(--ease-out-quint);
+}
+
+.row:hover .rowTitle {
+  color: var(--accent-text);
+}
+
+.rowText {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* Product chips under a row's text. */
+.row > ul {
+  margin-top: 12px;
+}
+
+@media (max-width: 1199.98px) {
+  .group { grid-template-columns: minmax(0, 1fr); }
+  .flip .panel { order: 0; }
+}
+
+/* Phone: the panel, then its services as a short swipe strip of cards. */
+@media (max-width: 809.98px) {
+  .group { border-radius: 22px; padding: 6px; }
+  .panel { border-radius: 18px; padding: 20px 18px; }
+  .panelTitle { font-size: 22px; }
+  .panelText { font-size: 14px; }
+  /* Two cards to a row; an odd last card takes the row. */
+  .list {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .row { background: var(--bg); border: 0; border-radius: 16px; min-width: 0; padding: 14px; }
+  .row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .rowTitle { font-size: 15px; }
+  .rowText { font-size: 13px; }
+}
+
+/* Phones: the home "Why AptaCloud" card (plain icon, 18px title so long words fit at half width, two lines). */
+@media (max-width: 809.98px) {
+  .row > ul { display: none; }
+  .rowTitle { font-size: 18px; }
+}
+
+@media (max-width: 359.98px) {
+  .list { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,629 @@
+/* Steps: the board reuses Process.module.css with a variable column count;
+   the photo layout is a sticky photo beside a vertical, scroll-filled rail. */
+
+.boardSteps.boardSteps {
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+
+.cta {
+  display: flex;
+  justify-content: center;
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .boardSteps.boardSteps { grid-template-columns: repeat(var(--nmd), minmax(0, 1fr)); }
+}
+
+@media (max-width: 809.98px) {
+  .boardSteps.boardSteps { grid-template-columns: minmax(0, 1fr); }
+  .cta, .cta > a { width: 100%; }
+}
+
+/* ── Track (numbered timeline) ─────────────────────────────────────────
+   n equal columns, no gap between them (so the rail meets the node centres);
+   rail at node height, from the first node centre to the last. */
+.track {
+  position: relative;
+}
+
+.rail {
+  background: var(--line-strong);
+  height: 2px;
+  left: calc(50% / var(--n));
+  position: absolute;
+  right: calc(50% / var(--n));
+  top: 23px;
+}
+
+.railFill {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transition: transform 0.3s linear;
+}
+
+.trackSteps {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tstep {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0 4px;
+}
+
+.tnode {
+  align-items: center;
+  background: var(--bg);
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--fg-muted);
+  display: inline-flex;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  height: 48px;
+  justify-content: center;
+  letter-spacing: -0.02em;
+  position: relative;
+  transition: background-color 0.5s var(--ease-out-quint), border-color 0.5s var(--ease-out-quint), color 0.5s var(--ease-out-quint), box-shadow 0.6s var(--ease-out-expo);
+  width: 48px;
+  z-index: 1;
+}
+
+.reached .tnode {
+  background: var(--accent-solid);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0.14);
+  color: #ffffff;
+}
+
+.tcard {
+  background: var(--card);
+  border-radius: 20px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 20px 24px;
+  text-align: center;
+  transition: box-shadow 0.6s var(--ease-out-quint);
+  width: 100%;
+}
+
+.reached .tcard {
+  box-shadow: 0 18px 36px -28px rgba(10, 10, 10, 0.3);
+}
+
+.ttitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.22;
+  margin: 0;
+}
+
+.ttext {
+  color: var(--fg-muted);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* Below desktop: a vertical list, the rail down the left. */
+@media (max-width: 1199.98px) {
+  .rail {
+    height: var(--rail-h, 0);
+    left: 23px;
+    right: auto;
+    top: var(--rail-top, 24px);
+    width: 2px;
+  }
+  .railFill { height: 100%; transform: none !important; }
+  .trackSteps { display: flex; flex-direction: column; gap: 10px; }
+  .tstep { align-items: flex-start; flex-direction: row; gap: 16px; padding: 0; }
+  .tcard { text-align: left; }
+}
+
+/* Phone: smaller nodes; the rail stays on their centres (36px node / 2 - 1 = 17). */
+@media (max-width: 809.98px) {
+  .rail { left: 17px; }
+  .trackSteps { gap: 6px; }
+  .tstep { gap: 12px; }
+  .tnode { font-size: 12px; height: 36px; width: 36px; }
+  .reached .tnode { box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.14); }
+  .tcard { border-radius: 16px; gap: 4px; padding: 12px 14px; }
+  .ttitle { font-size: 16px; }
+  .ttext { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .railFill, .tnode, .tcard { transition: none; }
+}
+/* ── Photo + vertical list ─────────────────────────────────────────── */
+.split {
+  align-items: start;
+  display: grid;
+  gap: 56px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.media {
+  background: var(--card);
+  border-radius: 28px;
+  padding: 8px;
+  position: sticky;
+  top: 96px;
+}
+
+.photo {
+  aspect-ratio: 4 / 5;
+  border-radius: 22px;
+  width: 100%;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.side .cta {
+  justify-content: flex-start;
+}
+
+.vlist {
+  position: relative;
+}
+
+/* --rail-top / --rail-h come from the node centres (useRailSpan in Steps.tsx). */
+.vrail {
+  background: var(--line);
+  height: var(--rail-h, 0);
+  left: 19px;
+  position: absolute;
+  top: var(--rail-top, 38px);
+  width: 2px;
+}
+
+.vfill {
+  background: var(--accent);
+  inset: 0;
+  position: absolute;
+}
+
+.vsteps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vstep {
+  align-items: flex-start;
+  display: flex;
+  gap: 18px;
+  position: relative;
+}
+
+.vnode {
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: 50%;
+  color: var(--fg-muted);
+  display: inline-flex;
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  height: 40px;
+  justify-content: center;
+  margin-top: 18px;
+  position: relative;
+  transition: background-color 0.5s var(--ease-out-quint), color 0.5s var(--ease-out-quint);
+  width: 40px;
+  z-index: 1;
+}
+
+.vnode svg {
+  height: 16px;
+  width: 16px;
+}
+
+.vdone .vnode,
+.vcurrent .vnode {
+  background: var(--accent-solid);
+  color: #ffffff;
+}
+
+.vcurrent .vnode {
+  box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0.22);
+}
+
+.vbody {
+  background: var(--card);
+  border-radius: 22px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 24px 22px;
+  transition: box-shadow 0.6s var(--ease-out-quint), transform 0.6s var(--ease-out-expo);
+}
+
+.vcurrent .vbody {
+  box-shadow: 0 20px 40px -26px rgba(10, 10, 10, 0.3);
+  transform: translateX(6px);
+}
+
+.vtitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.vtext {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  margin: 0;
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .split { gap: 36px; grid-template-columns: minmax(0, 1fr); }
+  .media { position: static; }
+  .photo { aspect-ratio: 16 / 8; }
+}
+
+/* Phone: the photo is decoration beside the steps, so it drops; the steps
+   stay compact. Rail at the node centres (left 15 = 32px node / 2 - 1). */
+@media (max-width: 809.98px) {
+  .split { gap: 0; grid-template-columns: minmax(0, 1fr); }
+  .media { display: none; }
+  .side { gap: 20px; }
+  .vsteps { gap: 6px; }
+  .vrail { left: 15px; }
+  .vstep { gap: 12px; }
+  .vnode { font-size: 13px; height: 32px; margin-top: 12px; width: 32px; }
+  .vbody { border-radius: 16px; gap: 4px; padding: 12px 14px; }
+  .vcurrent .vbody { transform: none; }
+  .vtitle { font-size: 16px; }
+  .vtext { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vnode, .vbody { transition: none; }
+}
+
+/* ── Arc: nodes on a half-circle, labels outside, the reached step inside. ── */
+.arc {
+  aspect-ratio: 600 / 330;
+  margin: 24px auto 0;
+  max-width: 720px;
+  position: relative;
+  width: calc(100% - 300px);
+}
+
+.arcSvg {
+  display: block;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+
+.arcTrack,
+.arcFill {
+  fill: none;
+  stroke-width: 2;
+}
+
+.arcTrack {
+  stroke: var(--line-strong);
+}
+
+.arcFill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.arcNode circle {
+  fill: var(--card);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  transition: fill 0.45s var(--ease-out-quint), stroke 0.45s var(--ease-out-quint);
+}
+
+.arcNode text {
+  fill: var(--fg-muted);
+  font-family: var(--ff-inter);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.arcDone circle,
+.arcCurrent circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.arcCurrent text {
+  fill: #ffffff;
+}
+
+.arcLabel {
+  color: var(--fg-muted);
+  font-family: var(--ff-inter);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  position: absolute;
+  transition: color 0.45s var(--ease-out-quint);
+  width: 140px;
+}
+
+.arcLabelOn {
+  color: var(--fg);
+}
+
+/* Centred in the dome: top at 40% keeps it clear of the arc on both sides. */
+.arcDetail {
+  animation: arc-in 0.5s var(--ease-out-expo) both;
+  top: 40%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: 50%;
+  position: absolute;
+  text-align: center;
+  transform: translateX(-50%);
+  width: 58%;
+}
+
+@keyframes arc-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.arcNo {
+  color: var(--accent-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.arcTitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.arcText {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.arcPhone {
+  display: none;
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .arc { width: calc(100% - 260px); }
+  .arcLabel { font-size: 14px; width: 120px; }
+  .arcTitle { font-size: 22px; }
+  .arcText { font-size: 14px; }
+}
+
+@media (max-width: 809.98px) {
+  .arc { display: none; }
+  .arcPhone { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcDetail { animation: none; }
+  .arcNode circle, .arcLabel { transition: none; }
+}
+
+/* ── Cycle: a sticky loop (5/12) beside the step list (7/12). ────────── */
+.cycle {
+  align-items: start;
+  display: grid;
+  gap: 56px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.loopWrap {
+  position: sticky;
+  top: 120px;
+}
+
+.loop {
+  aspect-ratio: 1;
+  margin: 0 auto;
+  max-width: 440px;
+  position: relative;
+  width: 100%;
+}
+
+.loopSvg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+.loopTrack {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.loopFill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.loopChevron {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.loopNode circle {
+  fill: var(--card);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  transition: fill 0.45s var(--ease-out-quint), stroke 0.45s var(--ease-out-quint);
+}
+
+.loopNode text {
+  fill: var(--fg-muted);
+  font-family: var(--ff-inter);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.loopDone circle,
+.loopCurrent circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.loopCurrent text {
+  fill: #ffffff;
+}
+
+.loopTick {
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.loopCentre {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 22px;
+  font-weight: 600;
+  left: 50%;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 0;
+  max-width: 44%;
+  position: absolute;
+  text-align: center;
+  text-wrap: balance;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.cycleList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.citem {
+  align-items: flex-start;
+  background: var(--card);
+  border-radius: 22px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 22px 24px;
+  transition: transform 0.6s var(--ease-out-expo), box-shadow 0.5s var(--ease-out-quint);
+}
+
+.ccurrent {
+  box-shadow: 0 24px 48px -30px rgba(10, 10, 10, 0.35);
+  transform: translateX(8px);
+}
+
+.cno {
+  color: var(--fg-subtle);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  padding-top: 3px;
+  transition: color 0.45s var(--ease-out-quint);
+}
+
+.cdone .cno,
+.ccurrent .cno {
+  color: var(--accent-text);
+}
+
+.ctitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin: 0 0 6px;
+}
+
+.ctext {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  margin: 0;
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .cycle { gap: 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .loopCentre { font-size: 18px; }
+}
+
+@media (max-width: 809.98px) {
+  .cycle { gap: 24px; grid-template-columns: minmax(0, 1fr); }
+  .loopWrap { position: static; }
+  .loop { max-width: 260px; }
+  .loopCentre { font-size: 16px; }
+  .citem { border-radius: 16px; gap: 12px; padding: 14px 16px; }
+  .ccurrent { transform: none; }
+  .ctitle { font-size: 16px; }
+  .ctext { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loopNode circle, .cno, .citem { transition: none; }
+}

@@ -1,0 +1,117 @@
+---
+// Footer — static Astro, ships no JavaScript. Dark:
+// a brand card (logo + tagline) | link columns over a call-to-action row, then
+// the giant wordmark and the copyright / privacy line. No newsletter signup:
+// there is no backend to subscribe anyone to. Phone, email, and address live in
+// the contact section right above the footer, so the footer does not repeat them.
+import styles from "./Footer.module.css";
+import { BRAND, asset, home } from "../../brand/brand";
+import { SOCIAL_PATHS } from "../../brand/social";
+import { Logo, Wordmark } from "../../brand/Logo";
+import { Button } from "../ui/Button";
+
+
+
+type FooterLink = { label: string; href: string };
+
+/* Home-page sections are linked with home("#…") so they work from every page. */
+const COLUMNS: { title: string; links: FooterLink[] }[] = [
+  {
+    title: "Useful links",
+    links: [
+      { label: "Home", href: home() },
+      { label: "About us", href: asset("/about-us/") },
+      { label: "AI Assessment Workshop", href: home("#workshop") },
+      { label: "Partners", href: home("#partners") },
+    ],
+  },
+  {
+    title: "Services",
+    links: [
+      { label: "AI Consulting", href: asset("/ai-consulting/") },
+      { label: "Data Engineering", href: asset("/data-engineering/") },
+      { label: "Application Modernisation", href: asset("/application-modernization/") },
+      { label: "Dynamics 365", href: home("#dynamics") },
+      { label: "Microsoft Azure", href: home("#azure") },
+    ],
+  },
+  {
+    /* The three in-scope verticals (Brand Guidelines 13), linked to their hub pages. */
+    title: "Industries",
+    links: [
+      { label: "Insurance", href: asset("/industry/insurance/") },
+      { label: "Oil & Gas", href: asset("/industry/oil-gas/") },
+      { label: "Engineering & Construction", href: asset("/industry/engineering-and-construction/") },
+    ],
+  },
+];
+---
+
+<footer class={styles.root}>
+  <div class={styles.container}>
+    <div class={styles.top}>
+      <div class={styles.brandCard}>
+        <a href={home()} class={styles.logo} aria-label={`${BRAND.name}, home`}>
+          <Logo height={36} />
+        </a>
+        <p class={styles.tagline}>{BRAND.valueProp}</p>
+        <div class={styles.meta}>
+        <ul class={styles.social} aria-label="Social media">
+          {
+            BRAND.social.map((sn) => (
+              <li>
+                <a href={sn.href} class={styles.socialLink} aria-label={sn.label}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d={SOCIAL_PATHS[sn.id]} fill="currentColor" />
+                  </svg>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        {
+          BRAND.badges.map((b) => (
+            <img class={styles.badge} src={asset(b.src)} alt={b.alt} width="80" height="80" loading="lazy" decoding="async" />
+          ))
+        }
+        </div>
+      </div>
+
+      <div class={styles.right}>
+        <nav class={styles.columns} aria-label="Footer">
+          {
+            COLUMNS.map((col) => (
+              <div class={styles.column}>
+                <p class={styles.columnTitle}>{col.title}</p>
+                <ul class={styles.links}>
+                  {col.links.map((link) => (
+                    <li>
+                      <a href={link.href} class={styles.link}>
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </nav>
+
+        {/* The contact form sits directly above the footer, so no second CTA here. */}
+        <div class={styles.cta}>
+          <p class={styles.ctaText}>Microsoft first, and proven on your data.</p>
+          <Button label="Back to top" href="#top" variant="outline" className={styles.ctaButton} />
+        </div>
+      </div>
+    </div>
+
+    <div class={styles.giant} aria-hidden="true">
+      <Wordmark className={styles.giantWord} />
+    </div>
+
+    <div class={styles.bottom}>
+      <p class={styles.legal}>© {BRAND.name} {BRAND.year}. All rights reserved.</p>
+      <a href={asset("/privacy")} class:list={[styles.legal, styles.legalLink]}>Privacy policy</a>
+    </div>
+  </div>
+</footer>

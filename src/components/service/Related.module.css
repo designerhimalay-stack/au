@@ -1,0 +1,156 @@
+/* Related: compact strip — kicker + title | intro, then photo cards (radius
+   24, 8px frame, 16px photo) whose border warms to the accent on hover. */
+
+.section {
+  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  padding-bottom: 80px;
+  padding-top: 96px;
+}
+
+.head {
+  align-items: end;
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+}
+
+.kicker {
+  color: var(--fg-subtle);
+  font-family: var(--ff-inter);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  margin: 0 0 10px;
+}
+
+.title {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+  margin: 0;
+}
+
+.intro {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  margin: 0;
+  max-width: 420px;
+}
+
+.cards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+
+.cell {
+  display: flex;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  transition: border-color 0.4s var(--ease-out-quint), background-color 0.4s var(--ease-out-quint);
+  width: 100%;
+}
+
+.card:hover {
+  background: var(--surface-2);
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.thumb {
+  border-radius: 16px;
+  height: 168px;
+  overflow: hidden;
+  position: relative;
+}
+
+.photo {
+  height: 100%;
+  width: 100%;
+}
+
+.arrow {
+  align-items: center;
+  background: #ffffff;
+  border-radius: 50%;
+  color: var(--brand-ink);
+  display: inline-flex;
+  height: 36px;
+  justify-content: center;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  transition: background-color 0.4s var(--ease-out-quint), color 0.4s, transform 0.5s var(--ease-out-expo);
+  width: 36px;
+  z-index: 1;
+}
+
+.arrow svg {
+  height: 13px;
+  width: 13px;
+}
+
+.card:hover .arrow {
+  background: var(--accent-solid);
+  color: #ffffff;
+  transform: rotate(45deg);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 14px 12px;
+}
+
+.name {
+  color: var(--fg);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.summary {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+@media (max-width: 1199.98px) {
+  .head { align-items: flex-start; flex-direction: column; gap: 8px; }
+}
+
+@media (max-width: 809.98px) {
+  .section { padding-bottom: 48px; padding-top: 56px; }
+  .title { font-size: 26px; }
+  .card { border-radius: 22px; padding: 6px; }
+  .thumb { border-radius: 16px; height: 104px; }
+  .body { gap: 4px; padding: 10px 8px 8px; }
+  .name { font-size: 16px; }
+  .summary { -webkit-box-orient: vertical; -webkit-line-clamp: 2; display: -webkit-box; font-size: 13px; overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .arrow { transition: none; }
+}

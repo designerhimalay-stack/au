@@ -1,0 +1,357 @@
+/* Footer — dark, padding 48 / 32, gap 8. Top row: a 24px-radius tinted card
+   (logo + tagline) | link columns (12px 600 muted titles, 16px 500
+   links, 4px gap) over a CTA row (22px 600 muted text + white pill). Then the
+   giant wordmark (Inter 700, 10% white) and the 14px legal line. */
+
+.root {
+  background: var(--surface-1);
+  padding: 48px 60px 32px;
+  position: relative;
+  width: 100%;
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 1176px;
+  width: 100%;
+}
+
+/* ── Top: brand card | columns + CTA ────────────────────────────────── */
+.top {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.brandCard {
+  background: var(--surface-2);
+  border-radius: 24px;
+  display: flex;
+  flex: 0 0 420px;
+  flex-direction: column;
+  gap: 64px;
+  justify-content: space-between;
+  min-height: 460px;
+  padding: 24px;
+}
+
+.logo {
+  color: var(--fg);
+  display: inline-flex;
+  text-decoration: none;
+  width: max-content;
+}
+
+.logo:focus-visible,
+.link:focus-visible,
+.legalLink:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.logoWord {
+  font-family: var(--ff-inter);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.tagline {
+  color: var(--fg-subtle);
+  font-family: var(--ff-inter);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.taglineBrand {
+  color: var(--fg);
+}
+
+.right {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.columns {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 32px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 24px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.columnTitle {
+  color: var(--fg-subtle);
+  font-family: var(--ff-inter);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.link {
+  color: var(--fg-muted);
+  display: inline-block;
+  font-family: var(--ff-inter);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  padding: 4px 0;
+  text-decoration: none;
+}
+
+.link {
+  transition: color 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link:hover {
+  color: var(--fg);
+}
+
+.cta {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  padding: 24px;
+}
+
+.ctaText {
+  color: var(--fg-subtle);
+  font-family: var(--ff-inter);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.4;
+  margin: 0;
+  max-width: 400px;
+}
+
+.ctaButton {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
+}
+
+/* ── Giant wordmark ─────────────────────────────────────────────────── */
+.giant {
+  container-type: inline-size;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  padding: 32px 0 16px;
+  pointer-events: none;
+  user-select: none;
+  width: 100%;
+}
+
+.giantWord {
+  --wordmark-accent: inherit;
+  /* opaque 10% white, so the tightly tracked glyphs don't darken where they touch */
+  color: color-mix(in srgb, var(--fg) 10%, var(--surface-1));
+  display: block;
+  font-family: var(--ff-inter);
+  /* Sized to fit comfortably within the container with breathing room on both sides */
+  font-size: clamp(32px, 14.8cqw, 150px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 0 auto;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ── Legal line ─────────────────────────────────────────────────────── */
+.bottom {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding-top: 24px;
+}
+
+.legal {
+  color: var(--fg-subtle);
+  font-family: var(--ff-inter);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.legalLink {
+  text-decoration: none;
+  transition: color 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.legalLink:hover {
+  color: var(--fg);
+}
+
+/* ── Breakpoints ────────────────────────────────────────────────────── */
+@media (min-width: 1600px) {
+  .root { padding: 48px 72px 32px; }
+}
+
+/* Tablet: narrower brand card; the three link columns still fit side by side. */
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .root { padding: 48px 32px 32px; }
+  .brandCard { flex-basis: 300px; min-height: 0; }
+  .tagline { font-size: 22px; }
+  .columns { gap: 32px 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 20px; }
+  .link { font-size: 15px; }
+  .cta { align-items: flex-start; flex-direction: column; }
+}
+
+/* Phone: a compact stack. Brand card (short tagline, socials and badge on one
+   row), then two link columns: Useful links over Industries | Services. */
+@media (max-width: 809.98px) {
+  .root { padding: 32px 16px 20px; }
+  .top { flex-direction: column; gap: 24px; }
+  .brandCard { border-radius: 20px; flex: none; gap: 18px; min-height: 0; padding: 20px; }
+  .tagline { font-size: 18px; line-height: 1.4; }
+  .columns {
+    gap: 24px 16px;
+    grid-template-areas: "a b" "c b";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 0 4px;
+  }
+  .column { gap: 10px; }
+  .column:nth-child(1) { grid-area: a; }
+  .column:nth-child(2) { grid-area: b; }
+  .column:nth-child(3) { grid-area: c; }
+  .links { gap: 0; }
+  .link { font-size: 15px; line-height: 1.3; padding: 5px 0; }
+  .cta { align-items: flex-start; flex-direction: column; gap: 14px; padding: 8px 4px 0; }
+  .ctaText { font-size: 18px; line-height: 1.35; }
+  .giant { padding: 28px 0 12px; }
+  .bottom { gap: 12px; padding-top: 16px; }
+  .legal { font-size: 12px; }
+  .legalLink { flex: none; white-space: nowrap; }
+}
+
+@media (max-width: 359.98px) {
+  .link { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link,
+  .legalLink { transition: none; }
+}
+
+/* Brand card: social icons + membership badge (PDF footer) */
+.social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  justify-content: space-between;
+}
+
+.socialLink {
+  align-items: center;
+  background: var(--surface-3);
+  border-radius: 50%;
+  color: var(--fg);
+  display: inline-flex;
+  height: 40px;
+  justify-content: center;
+  transition:
+    background-color 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 40px;
+}
+
+.socialLink svg {
+  height: 17px;
+  width: 17px;
+}
+
+.socialLink:hover {
+  background: var(--accent-solid);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+.socialLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* The badge is navy on transparent: sit it on a white disc so it reads on the dark footer. */
+.badge {
+  background: #ffffff;
+  border-radius: 50%;
+  display: block;
+  height: 80px;
+  padding: 4px;
+  width: 80px;
+}
+
+/* Phone: socials and badge share one row (these follow the base rules above). */
+@media (max-width: 809.98px) {
+  .meta { flex-wrap: nowrap; gap: 12px; }
+  .social { flex-wrap: nowrap; gap: 6px; }
+  .socialLink { height: 36px; width: 36px; }
+  .socialLink svg { height: 15px; width: 15px; }
+  .badge { flex: none; height: 56px; padding: 3px; width: 56px; }
+}
+
+/* Smallest phones: five socials and the badge still fit on one row. */
+@media (max-width: 359.98px) {
+  .socialLink { height: 32px; width: 32px; }
+  .badge { height: 48px; width: 48px; }
+}
+
+/* Phone tap targets: 44px minimum. */
+@media (max-width: 809.98px) {
+  .link { align-items: center; display: inline-flex; line-height: 1.2; min-height: 44px; padding: 0; }
+  .legalLink { align-items: center; display: inline-flex; min-height: 44px; }
+  .logo { padding: 4px 0; }
+  .social { gap: 2px; }
+  .socialLink { height: 44px; width: 44px; }
+}
+
+@media (max-width: 359.98px) {
+  .social { flex-wrap: wrap; }
+}

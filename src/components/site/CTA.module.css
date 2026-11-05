@@ -1,0 +1,508 @@
+/* Contact — dark, padding 150 / gap 64; header = 3-col grid (pill | heading + lead over
+   two columns); body = 3-col grid, gap 8: contacts in col 1, form card over
+   cols 2–3 (radius 24, padding 32; fields radius 32 / 24, padding 20, gap 16;
+   white 53px submit pill). Colours come from the dark theme tokens. */
+
+.section {
+  --fill-from: rgba(255, 255, 255, 0.34);
+  --fill-to: var(--fg);
+  background: var(--surface-0);
+  padding: 150px 60px;
+  position: relative;
+  scroll-margin-top: 24px;
+  width: 100%;
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+  margin: 0 auto;
+  max-width: 1176px;
+  width: 100%;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+.content {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.tagCol {
+  grid-column: 1;
+}
+
+.tag {
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: 32px;
+  color: var(--fg);
+  display: inline-flex;
+  font-family: var(--ff-inter);
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+  letter-spacing: -0.04em;
+  line-height: 18px;
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.tagIcon {
+  color: var(--fg-muted);
+  flex: none;
+  height: 20px;
+  width: 20px;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  grid-column: 2 / span 2;
+}
+
+.heading {
+  font-family: var(--ff-inter);
+  font-size: 48px;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 1.2;
+  margin: 0;
+  max-width: 800px;
+  position: relative;
+}
+
+.word {
+  display: inline-block;
+}
+
+.lead {
+  color: var(--fg-muted);
+  font-family: var(--ff-inter);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  margin: 0;
+  max-width: 500px;
+}
+
+/* ── Body: contacts | form card ─────────────────────────────────────── */
+.body {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+/* Left column: two surface cards (home card language, no rails or glows) —
+   "What happens next" and "Talk to us directly". */
+.direct {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  grid-column: 1;
+}
+
+.infoCard {
+  background: var(--surface-1);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+}
+
+.infoTitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+
+.nextList {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nextItem {
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+}
+
+.nextItem:last-child {
+  padding-bottom: 0;
+}
+
+.nextNum {
+  align-items: center;
+  background: var(--surface-3);
+  border-radius: 10px;
+  color: var(--fg);
+  display: inline-flex;
+  flex: none;
+  font-family: var(--ff-inter);
+  font-size: 13px;
+  font-weight: 600;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.nextTitle {
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  margin: 1px 0 3px;
+}
+
+.nextText {
+  color: var(--fg-muted);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  margin: 0 -10px;
+  padding: 0;
+}
+
+.row {
+  align-items: center;
+  border-radius: 14px;
+  color: var(--fg);
+  display: flex;
+  gap: 12px;
+  padding: 8px 10px;
+  text-decoration: none;
+  transition: background-color 0.35s var(--ease-out-quint);
+}
+
+a.row:hover {
+  background: var(--surface-2);
+}
+
+a.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rowStatic {
+  align-items: flex-start;
+}
+
+.rowIcon {
+  align-items: center;
+  background: var(--surface-3);
+  border-radius: 10px;
+  color: var(--fg-muted);
+  display: inline-flex;
+  flex: none;
+  height: 34px;
+  justify-content: center;
+  transition: color 0.35s var(--ease-out-quint);
+  width: 34px;
+}
+
+.rowIcon svg {
+  height: 18px;
+  width: 18px;
+}
+
+a.row:hover .rowIcon {
+  color: var(--accent-text);
+}
+
+.rowValue {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowStatic .rowValue {
+  color: var(--fg-muted);
+  font-size: 14px;
+  padding-top: 7px;
+}
+
+.addressLine {
+  display: block;
+}
+
+.rowArrow {
+  color: var(--fg-subtle);
+  flex: none;
+  height: 14px;
+  opacity: 0;
+  transform: translate(-4px, 4px);
+  transition: opacity 0.35s var(--ease-out-quint), transform 0.45s var(--ease-out-expo), color 0.35s;
+  width: 14px;
+}
+
+a.row:hover .rowArrow {
+  color: var(--accent-text);
+  opacity: 1;
+  transform: none;
+}
+
+/* e-mail addresses keep their case */
+.email {
+  text-transform: none;
+}
+
+.status a:focus-visible,
+.submit:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.card {
+  background: var(--surface-1);
+  border-radius: 24px;
+  grid-column: 2 / span 2;
+  padding: 32px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.fields {
+  display: grid;
+  gap: 16px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fieldWide {
+  grid-column: 1 / -1;
+}
+
+.srOnly {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.input {
+  appearance: none;
+  background: var(--surface-3);
+  border: 1px solid transparent;
+  border-radius: 32px;
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  outline: none;
+  padding: 18px 20px;
+  transition:
+    border-color 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+}
+
+.input::placeholder {
+  color: var(--fg-subtle);
+  opacity: 1;
+}
+
+.input:hover {
+  border-color: var(--line);
+}
+
+.input:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.16);
+}
+
+.textarea {
+  border-radius: 24px;
+  height: 180px;
+  min-height: 140px;
+  resize: vertical;
+}
+
+.invalid,
+.invalid:hover {
+  border-color: rgba(var(--accent-rgb), 0.85);
+}
+
+.error {
+  color: var(--accent-soft);
+  font-family: var(--ff-inter);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  margin: 0;
+  padding: 0 20px;
+}
+
+.submit {
+  align-items: center;
+  background: var(--fg);
+  border: 0;
+  border-radius: 32px;
+  color: var(--bg);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--ff-inter);
+  font-size: 16px;
+  font-weight: 600;
+  height: 53px;
+  justify-content: center;
+  letter-spacing: -0.04em;
+  --roll-from: var(--bg);
+  --roll-to: var(--ink);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition:
+    background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    outline-color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+}
+
+.submit:hover {
+  background: var(--accent);
+  outline-color: var(--accent);
+}
+
+.submit:active {
+  transform: scale(0.99);
+}
+
+.status {
+  color: var(--fg-muted);
+  font-family: var(--ff-inter);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  margin: -16px 0 0;
+  text-align: center;
+}
+
+.status:empty {
+  display: none;
+}
+
+.status a {
+  color: var(--fg);
+}
+
+/* ── Breakpoints ────────────────────────────────────────────────────── */
+@media (min-width: 1600px) {
+  .section { padding: 150px 72px; }
+}
+
+/* Desktop: the message box grows so the form card ends level with the
+   two info cards beside it (no empty space under the button). */
+@media (min-width: 1200px) {
+  .card { display: flex; flex-direction: column; }
+  .form { flex: 1; }
+  .fields { flex: 1; grid-template-rows: auto auto 1fr; }
+  .fieldWide { min-height: 180px; }
+  .fieldWide .textarea { flex: 1; height: auto; }
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .direct { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .section { padding: 110px 40.5px; }
+  .container { gap: 48px; }
+  .content { display: flex; flex-direction: column; gap: 24px; }
+  .heading { font-size: 40px; }
+  .body { display: flex; flex-direction: column-reverse; gap: 8px; }
+}
+
+/* Phone: a compact form first, then the next steps (titles only) and the
+   direct contacts. Inputs stay 16px so iOS does not zoom on focus. */
+@media (max-width: 809.98px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+
+  .section { padding: 72px 16px; }
+  .container { gap: 28px; }
+  .content { display: flex; flex-direction: column; gap: 16px; }
+  .copy { gap: 12px; }
+  .heading { font-size: 28px; letter-spacing: -0.05em; line-height: 1.15; }
+  .lead { font-size: 15px; line-height: 1.4; }
+  .body { display: flex; flex-direction: column-reverse; gap: 8px; }
+  .card { border-radius: 22px; padding: 12px; }
+  .form { gap: 12px; }
+  .fields { gap: 8px; }
+  .input { padding: 13px 18px; }
+  .textarea { border-radius: 20px; height: 112px; min-height: 96px; }
+  .submit { height: 50px; }
+  .status { margin: 0; }
+  .infoCard { border-radius: 22px; gap: 8px; padding: 16px 18px; }
+  .infoTitle { font-size: 16px; }
+  .nextItem { align-items: center; gap: 12px; padding: 9px 0; }
+  .nextNum { border-radius: 8px; font-size: 12px; height: 26px; width: 26px; }
+  .nextTitle { font-size: 15px; margin: 0; }
+  .nextText { display: none; }
+  .rows { gap: 0; margin: 0 -8px; }
+  .row { gap: 10px; padding: 5px 8px; }
+  .rowIcon { border-radius: 9px; height: 30px; width: 30px; }
+  .rowIcon svg { height: 16px; width: 16px; }
+  .rowValue { font-size: 15px; overflow-wrap: normal; }
+  .rowStatic .rowValue { font-size: 14px; padding-top: 5px; }
+  .rowArrow { display: none; }
+}
+
+@media (max-width: 389.98px) {
+  .heading { font-size: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input,
+  .submit,
+  .row,
+  .rowIcon,
+  .rowArrow { transition: none; }
+}
+
+/* Phone tap target: 44px minimum. */
+@media (max-width: 809.98px) {
+  .row { align-items: center; min-height: 44px; }
+}

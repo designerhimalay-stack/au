@@ -1,0 +1,239 @@
+/* Service-page section shell — the home page's section language, a little
+   tighter so long pages scroll less: padding 128 / 60, container 1176, gap 56;
+   header = 3-col grid (pill | heading + lead over two columns).
+   Tones: dark (page default), deep (surface-0), light (white), tint (warm grey). */
+
+.section {
+  padding: 128px 60px;
+  position: relative;
+  scroll-margin-top: 88px;
+  width: 100%;
+}
+
+.dark {
+  --fill-from: rgba(255, 255, 255, 0.34);
+  --fill-to: var(--fg);
+  background: var(--bg);
+}
+
+.deep {
+  --fill-from: rgba(255, 255, 255, 0.34);
+  --fill-to: var(--fg);
+  background: var(--surface-0);
+}
+
+.light {
+  --fill-from: rgb(168, 168, 162);
+  --fill-to: var(--fg);
+  background: var(--bg);
+}
+
+.tint {
+  --fill-from: rgb(168, 168, 162);
+  --fill-to: var(--fg);
+  background: var(--surface-1);
+}
+
+/* Card colour per tone: white cards on the warm tint (home About / Why),
+   surface cards on white and on dark (home Workshop / Partners). */
+.tint { --card: #ffffff; }
+.light { --card: var(--surface-1); }
+.dark,
+.deep { --card: var(--surface-1); }
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  margin: 0 auto;
+  max-width: 1176px;
+  width: 100%;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+.head {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.tagCol {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  grid-column: 1;
+}
+
+.copy {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  grid-column: 2 / span 2;
+}
+
+.heading {
+  font-family: var(--ff-inter);
+  font-size: 48px;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  margin: 0;
+  max-width: 760px;
+  position: relative;
+  text-wrap: balance;
+}
+
+.word {
+  display: inline-block;
+}
+
+.lead {
+  color: var(--fg-muted);
+  font-family: var(--ff-inter);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.4;
+  margin: 0;
+  max-width: 540px;
+  text-wrap: pretty;
+}
+
+.aside {
+  margin-top: 8px;
+}
+
+/* center: one column, centred text (process). */
+.headCenter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+
+.headCenter .tagCol {
+  align-items: center;
+}
+
+.headCenter .copy {
+  align-items: center;
+}
+
+.headCenter .heading {
+  max-width: 820px;
+}
+
+/* split: pill + heading left (7/12), lead bottom-aligned right (5/12). */
+.headSplit {
+  align-items: end;
+  column-gap: 48px;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.splitMain {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.splitSide {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 6px;
+}
+
+/* ── Shared: on phones card groups become a 2-column grid (no
+   sideways swiping). Card copy is clamped by ui/ReadMore. ──────────── */
+@media (max-width: 809.98px) {
+  /* !important: each block's own phone column rules come later in the CSS. */
+  .rail {
+    display: grid !important;
+    gap: 8px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* Half-width cards on a 320px phone: let every row inside shrink and wrap. */
+  .rail > *,
+  .rail * {
+    min-width: 0;
+  }
+
+  .rail :is(h3, h4, p, span, li) {
+    overflow-wrap: break-word;
+  }
+
+  .rail img {
+    max-width: 100%;
+  }
+
+  /* An odd last card (or a single one) takes the full row, so no gaps. */
+  .rail > :last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Heavy cards (case studies, long lists) stack in one column. */
+  .rail.stack {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Swipe hint under a phone rail: one dot per card, the first lit. */
+.railHint {
+  display: none;
+}
+
+@media (max-width: 809.98px) {
+  .railHint {
+    align-items: center;
+    color: var(--fg-subtle);
+    display: none;
+    font-family: var(--ff-inter);
+  font-weight: 600;
+    font-size: 12px;
+    gap: 10px;
+    justify-content: space-between;
+    letter-spacing: -0.01em;
+    margin-top: -16px;
+  }
+}
+
+/* ── Breakpoints ────────────────────────────────────────────────────── */
+@media (min-width: 1600px) {
+  .section { padding: 136px 72px; }
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .section { padding: 104px 40.5px; }
+  .container { gap: 44px; }
+  .head { display: flex; flex-direction: column; gap: 20px; }
+  .heading { font-size: 40px; }
+}
+
+/* Phone: 16px gutter, tighter rhythm so long pages scroll less. */
+@media (max-width: 809.98px) {
+  .section { padding: 56px 16px; scroll-margin-top: 80px; }
+  .container { gap: 28px; }
+  .head { display: flex; flex-direction: column; gap: 14px; }
+  .headSplit { align-items: stretch; }
+  /* Centred heads align left on phones, like every other section. */
+  .headCenter { align-items: flex-start; gap: 14px; text-align: left; }
+  .headCenter .tagCol, .headCenter .copy { align-items: flex-start; }
+  .copy { gap: 10px; }
+  .heading { font-size: 28px; letter-spacing: -0.05em; line-height: 1.15; }
+  .lead { font-size: 15px; }
+}
+
+@media (max-width: 359.98px) {
+  .heading { font-size: 26px; }
+}
+
+/* Under 360px a half-width card leaves ~100px for text: one column instead. */
+@media (max-width: 359.98px) {
+  .rail { grid-template-columns: minmax(0, 1fr) !important; }
+}

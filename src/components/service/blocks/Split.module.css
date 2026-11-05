@@ -1,0 +1,361 @@
+/* Split: photo (5/12, sticky on desktop) | content (7/12). Points sit on one
+   card as rows separated by spacing, each with an icon tile or a figure. */
+
+.layout {
+  align-items: start;
+  display: grid;
+  gap: 56px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.reverse {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.reverse .media {
+  order: 2;
+}
+
+.media {
+  background: var(--card);
+  border-radius: 28px;
+  padding: 8px;
+  position: sticky;
+  top: 96px;
+}
+
+.photo {
+  aspect-ratio: 4 / 5;
+  border-radius: 22px;
+  width: 100%;
+}
+
+/* Copy without a list: a landscape photo, copy centred against it, so the
+   short text doesn't leave a gap under it. */
+.compact {
+  align-items: center;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+}
+
+.compact .media {
+  position: static;
+}
+
+.compact .photo {
+  aspect-ratio: 4 / 3;
+}
+
+.content {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.heading {
+  margin-top: 2px;
+}
+
+.lead,
+.para {
+  color: var(--fg-muted);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 620px;
+  text-wrap: pretty;
+}
+
+.list {
+  background: var(--card);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  padding: 8px;
+  width: 100%;
+}
+
+.item {
+  align-items: flex-start;
+  border-radius: 18px;
+  display: flex;
+  gap: 18px;
+  padding: 18px;
+  transition: background-color 0.45s var(--ease-out-quint);
+}
+
+.item:hover {
+  background: color-mix(in srgb, var(--fg) 4%, var(--card));
+}
+
+.icon {
+  align-items: center;
+  background: rgba(var(--accent-rgb), 0.1);
+  border-radius: 12px;
+  color: var(--accent-text);
+  display: inline-flex;
+  flex: none;
+  height: 42px;
+  justify-content: center;
+  transition: background-color 0.45s var(--ease-out-quint), color 0.45s var(--ease-out-quint);
+  width: 42px;
+}
+
+.icon svg {
+  height: 20px;
+  width: 20px;
+}
+
+.item:hover .icon {
+  background: var(--accent-solid);
+  color: #ffffff;
+}
+
+.value {
+  color: var(--fg);
+  flex: none;
+  font-family: var(--ff-inter);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  min-width: 82px;
+  padding-top: 4px;
+}
+
+.itemBody {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.itemTitle {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.itemText {
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.cta {
+  margin-top: 10px;
+}
+
+/* cards: one small card per point (live "why us" lists). */
+.listCards {
+  background: none;
+  gap: 8px;
+  padding: 0;
+}
+
+.listCards .item {
+  background: var(--card);
+  border-radius: 20px;
+  transition: box-shadow 0.5s var(--ease-out-quint), transform 0.6s var(--ease-out-expo);
+}
+
+.listCards .item:hover {
+  background: var(--card);
+  box-shadow: 0 18px 36px -26px rgba(10, 10, 10, 0.35);
+  transform: translateX(4px);
+}
+
+/* divided: rows split by hairlines, no card (live expertise lists). */
+.listDivided {
+  background: none;
+  padding: 0;
+}
+
+.listDivided .item {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 18px 4px;
+}
+
+.listDivided .item:hover {
+  background: none;
+}
+
+.listDivided .item:hover .icon {
+  background: var(--accent-solid);
+  color: #ffffff;
+}
+
+/* A row of text chips under the section (languages and the like). */
+.chipsWrap {
+  align-items: center;
+  gap: 18px;
+  margin-top: 56px;
+}
+
+.chipsHeading {
+  color: var(--fg);
+  font-family: var(--ff-inter);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin: 0;
+  text-align: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.chip {
+  background: var(--card);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  padding: 14px 24px;
+}
+
+.noteWrap {
+  align-items: center;
+  gap: 20px;
+  margin-top: 48px;
+  text-align: center;
+}
+
+.note {
+  color: var(--fg-soft);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 720px;
+  text-wrap: balance;
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .layout, .reverse { gap: 36px; grid-template-columns: minmax(0, 1fr); }
+  .reverse .media { order: 0; }
+  .media { position: static; }
+  .photo { aspect-ratio: 16 / 9; }
+}
+
+/* Phone: a landscape photo (less height), then tighter copy and rows. */
+@media (max-width: 809.98px) {
+  .layout, .reverse { gap: 20px; grid-template-columns: minmax(0, 1fr); }
+  .reverse .media { order: 0; }
+  .media { border-radius: 22px; padding: 6px; position: static; }
+  .photo, .compact .photo { aspect-ratio: 16 / 10; border-radius: 15px; }
+  .content { gap: 12px; }
+  .lead, .para { font-size: 15px; line-height: 1.45; }
+  .list { margin-top: 4px; padding: 6px; border-radius: 22px; }
+  .listCards, .listDivided { padding: 0; }
+  /* One small card per point, two to a row; an odd last card takes the row. */
+  .listCards {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 4px 0 0;
+  }
+  .listCards .item { flex-direction: column; gap: 10px; min-width: 0; }
+  .listCards .item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .listCards .item:hover { transform: none; }
+  .item { gap: 12px; padding: 12px; }
+  .listDivided .item { padding: 12px 2px; }
+  .icon { border-radius: 10px; height: 34px; width: 34px; }
+  .icon svg { height: 17px; width: 17px; }
+  .value { font-size: 26px; min-width: 64px; }
+  .itemTitle { font-size: 16px; }
+  .itemText { font-size: 14px; }
+  .cta { margin-top: 4px; }
+  .cta, .cta > a { width: 100%; }
+  .chipsWrap { margin-top: 32px; }
+  .chip { font-size: 14px; padding: 10px 16px; }
+  /* Phones: the chips and their heading align left with the section, like every other block. */
+  .chipsWrap { align-items: flex-start; }
+  .chipsHeading { font-size: 18px; text-align: left; }
+  .chips { gap: 6px; justify-content: flex-start; }
+  .noteWrap { margin-top: 28px; }
+  .note { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item, .icon { transition: none; }
+}
+
+/* ── flank: points | tall photo | points (live "why choose" around an image) ── */
+.flank {
+  align-items: center;
+  display: grid;
+  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr);
+}
+
+.flankSide {
+  display: flex;
+  flex-direction: column;
+}
+
+.flankItem {
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  padding: 24px 0;
+}
+
+.flankItem:first-child {
+  border-top: 0;
+}
+
+.flankMedia {
+  background: var(--card);
+  border-radius: 28px;
+  padding: 8px;
+}
+
+.flankMedia .photo {
+  aspect-ratio: 4 / 5;
+}
+
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .flank { gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .flankMedia { grid-column: 1 / -1; grid-row: 1; }
+  .flankMedia .photo { aspect-ratio: 16 / 8; }
+}
+
+@media (max-width: 809.98px) {
+  .flank { gap: 4px; grid-template-columns: minmax(0, 1fr); }
+  .flankMedia { border-radius: 22px; margin-bottom: 12px; order: -1; padding: 6px; }
+  .flankMedia .photo { aspect-ratio: 16 / 10; border-radius: 15px; }
+  .flankItem { gap: 12px; padding: 14px 0; }
+  .flankSide + .flankSide .flankItem:first-child,
+  .flankMedia + .flankSide .flankItem:first-child { border-top: 1px solid var(--line); }
+}
+
+/* Phones: the home "Why AptaCloud" card (plain icon, 18px title so long words fit at half width, two lines). */
+@media (max-width: 809.98px) {
+  .listCards .item { gap: 12px; padding: 18px 16px; }
+  .listCards .icon { background: none; border-radius: 0; height: 28px; justify-content: flex-start; width: 28px; }
+  .listCards .icon svg { height: 28px; width: 28px; }
+  .listCards .itemTitle { font-size: 18px; }
+}
+
+@media (max-width: 359.98px) {
+  .listCards { grid-template-columns: minmax(0, 1fr); }
+}

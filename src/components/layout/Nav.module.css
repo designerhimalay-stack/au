@@ -1,0 +1,1001 @@
+/* Nav — floating black pill:
+   top 24 · height 60 · radius 32 · padding 0 9 0 24 · gap 24 · black.
+   Links: Inter 500 16px / 1.3, −0.04em, white; "( label )" brackets fade in on hover while
+   the other links dim to 50%. CTA: white pill 42px, Inter 600 14px → accent on hover.
+   Phone: pill 16px from the edges, logo + two-line menu button; open = the pill grows
+   (padding 14 24 32) into a list of links and a full-width CTA.
+   The pill always sits on the root (dark) theme tokens: --fg = white, --line = hairline.
+   PDF nav: Services · Industries · About, each a dropdown — desktop: one black 24px-radius
+   panel style, pill-wide, 12px under the pill (hover or click); compact: accordion groups in the panel. */
+
+.bar {
+  /* flex-start: the pill keeps its own height (stretch clamped it and let the
+     open menu spill past its background). */
+  align-items: flex-start;
+  display: flex;
+  justify-content: center;
+  left: 0;
+  padding: 24px 16px 0;
+  pointer-events: none;
+  position: fixed;
+  top: 0;
+  width: 100%;
+  z-index: 10;
+}
+
+/* ── Pill ────────────────────────────────────────────────────────────── */
+.pill {
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --soft: cubic-bezier(0.22, 1, 0.36, 1);
+  background-color: var(--brand-dark);
+  border-radius: 32px;
+  /* Hairline + lift: reads on the dark hero and on the white sections alike. */
+  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.45);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--ff-inter);
+  max-width: 100%;
+  pointer-events: auto;
+  position: relative;
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+  height: 60px;
+  padding: 0 9px 0 24px;
+}
+
+/* Logo */
+.logo {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--fg);
+  display: flex;
+  flex: none;
+  height: 32px;
+  text-decoration: none;
+}
+
+.wordmark {
+  font-family: var(--ff-inter);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Links */
+.links {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 0 8px;
+  padding: 0;
+}
+
+.link,
+.sheetLink {
+  align-items: center;
+  border-radius: 6px;
+  color: var(--fg);
+  display: inline-flex;
+  font-size: 16px;
+  font-weight: 500;
+  gap: 4px;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: color 0.4s var(--soft);
+  white-space: nowrap;
+}
+
+.paren {
+  color: var(--fg-muted);
+  opacity: 0;
+  transition:
+    opacity 0.4s var(--soft),
+    color 0.4s var(--soft);
+}
+
+/* Hovering the group dims the other links; the hovered one gets its brackets. */
+.links:hover .link,
+.linksActive .link,
+.sheetLinks:hover .sheetLink {
+  color: var(--fg-muted);
+}
+
+.links .link:hover,
+.links .link:focus-visible,
+.links .link.current,
+.sheetLinks .sheetLink:hover,
+.sheetLinks .sheetLink:focus-visible,
+.sheetLinks .sheetLink.current {
+  color: var(--fg);
+}
+
+.link:hover .paren,
+.link:focus-visible .paren,
+.link.current .paren,
+.sheetLink:hover .paren,
+.sheetLink:focus-visible .paren,
+.sheetLink.current .paren {
+  color: var(--fg);
+  opacity: 1;
+}
+
+/* Dropdown triggers are buttons dressed as the links. */
+.trigger,
+.groupHead {
+  appearance: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+}
+
+.chev {
+  height: 12px;
+  margin-left: -1px;
+  transition: transform 0.45s var(--ease);
+  width: 12px;
+}
+
+.current .chev {
+  transform: rotate(180deg);
+}
+
+/* ── Desktop dropdown ────────────────────────────────────────────────── */
+/* Every panel anchors to the pill (not its trigger): same spot, same width as the bar. */
+.item {
+  position: static;
+}
+
+.drop {
+  background-color: var(--brand-dark);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 24px 60px -20px rgba(0, 0, 0, 0.55);
+  left: 0;
+  opacity: 0;
+  padding: 8px;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 12px);
+  transform: translateY(8px) scale(0.98);
+  transform-origin: 50% 0;
+  transition:
+    opacity 0.3s var(--soft),
+    transform 0.45s var(--ease),
+    visibility 0s linear 0.45s;
+  visibility: hidden;
+  z-index: 1;
+}
+
+/* Invisible bridge across the gap, so the cursor can travel to the panel. */
+.drop::before {
+  content: "";
+  height: 14px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: -14px;
+}
+
+.dropOpen {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 0.3s var(--soft),
+    transform 0.45s var(--ease),
+    visibility 0s linear 0s;
+  visibility: visible;
+}
+
+.dropList {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dropList li {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s var(--soft),
+    transform 0.45s var(--ease);
+}
+
+.dropOpen .dropList li {
+  opacity: 1;
+  transform: none;
+}
+
+.dropOpen .dropList li:nth-child(2) { transition-delay: 0.03s; }
+.dropOpen .dropList li:nth-child(3) { transition-delay: 0.06s; }
+.dropOpen .dropList li:nth-child(4) { transition-delay: 0.09s; }
+.dropOpen .dropList li:nth-child(5) { transition-delay: 0.12s; }
+.dropOpen .dropList li:nth-child(6) { transition-delay: 0.15s; }
+
+.dropLink {
+  align-items: center;
+  border-radius: 16px;
+  color: var(--fg);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 12px 12px 16px;
+  text-decoration: none;
+  transition: background-color 0.35s var(--soft);
+}
+
+.dropLink:hover,
+.dropLink:focus-visible {
+  background-color: var(--surface-2);
+}
+
+.dropText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dropTitle {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+
+.dropDesc {
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.dropArrow {
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  display: inline-flex;
+  flex: none;
+  height: 28px;
+  justify-content: center;
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.8);
+  transition:
+    opacity 0.35s var(--soft),
+    transform 0.45s var(--ease),
+    background-color 0.35s var(--soft),
+    color 0.35s var(--soft);
+  width: 28px;
+}
+
+.dropArrow svg {
+  height: 14px;
+  width: 14px;
+}
+
+.dropLink:hover .dropArrow,
+.dropLink:focus-visible .dropArrow {
+  background-color: var(--accent-solid);
+  color: var(--ink);
+  opacity: 1;
+  transform: none;
+}
+
+.dropFooter {
+  align-items: center;
+  background-color: var(--surface-1);
+  border-radius: 16px;
+  color: var(--fg);
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  justify-content: space-between;
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+  padding: 14px 16px;
+  text-decoration: none;
+  transition:
+    background-color 0.35s var(--soft),
+    color 0.35s var(--soft);
+}
+
+.dropFooterArrow {
+  height: 16px;
+  transition: transform 0.45s var(--ease);
+  width: 16px;
+}
+
+.dropFooter:hover,
+.dropFooter:focus-visible {
+  background-color: var(--accent-solid);
+  color: var(--ink);
+}
+
+.dropFooter:hover .dropFooterArrow {
+  transform: rotate(45deg);
+}
+
+/* CTA — white pill, black Inter 600 → accent on hover */
+.cta {
+  align-items: center;
+  background-color: var(--fg);
+  border-radius: 32px;
+  color: var(--brand-dark);
+  display: inline-flex;
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  height: 42px;
+  justify-content: center;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  padding: 0 14px;
+  text-decoration: none;
+  transition:
+    background-color 0.4s var(--soft),
+    color 0.4s var(--soft),
+    outline-color 0.4s var(--soft),
+    transform 0.4s var(--soft);
+  white-space: nowrap;
+}
+
+/* Hover: label rolls into the hover colour, fill swaps, ring appears. */
+.cta {
+  --roll-from: var(--brand-dark);
+  --roll-to: var(--ink);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+
+.cta:hover {
+  background-color: var(--accent);
+  outline-color: var(--accent);
+}
+
+.cta:active {
+  transform: scale(0.98);
+}
+
+.ctaDesktop {
+  margin-left: 8px;
+}
+
+.logo:focus-visible,
+.link:focus-visible,
+.dropLink:focus-visible,
+.dropFooter:focus-visible,
+.groupLink:focus-visible,
+.sheetLink:focus-visible,
+.cta:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ── Region switcher ─────────────────────────────────────────────────── */
+.region {
+  flex: none;
+  margin-left: auto;
+  position: static; /* its panel anchors to the pill's right edge */
+}
+
+.regionBtn {
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 21px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--fg);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+  height: 42px;
+  letter-spacing: -0.03em;
+  padding: 0 12px 0 13px;
+  transition:
+    background-color 0.4s var(--soft),
+    box-shadow 0.4s var(--soft);
+}
+
+.regionBtn:hover,
+.regionBtn.current {
+  background-color: var(--surface-2);
+}
+
+.regionBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.globe {
+  flex: none;
+  height: 16px;
+  width: 16px;
+}
+
+.dropRegion {
+  left: auto;
+  width: 280px;
+}
+
+.dropHead {
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin: 0;
+  padding: 10px 16px 6px;
+}
+
+.regionOpt {
+  appearance: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  width: 100%;
+}
+
+.regionOn {
+  background-color: var(--surface-1);
+}
+
+.regionCheck {
+  align-items: center;
+  color: var(--accent-text);
+  display: inline-flex;
+  flex: none;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.regionCheck svg {
+  height: 16px;
+  width: 16px;
+}
+
+/* Compact panel: region chips */
+.sheetRegion {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 20px 24px 0;
+}
+
+.sheetRegionLabel {
+  align-items: center;
+  color: var(--fg-muted);
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 500;
+  gap: 8px;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+}
+
+.chip {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--fg);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  height: 36px;
+  letter-spacing: -0.02em;
+  min-width: 48px;
+  padding: 0 12px;
+  transition:
+    background-color 0.35s var(--soft),
+    color 0.35s var(--soft),
+    box-shadow 0.35s var(--soft);
+}
+
+.chip:hover {
+  background-color: var(--surface-2);
+}
+
+.chipOn,
+.chipOn:hover {
+  background-color: var(--fg);
+  box-shadow: none;
+  color: var(--brand-dark);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ── Menu button (two lines → ✕) ─────────────────────────────────────── */
+.toggle {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: none;
+  flex: none;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  position: relative;
+  width: 44px;
+}
+
+.line1,
+.line2 {
+  background-color: var(--fg);
+  border-radius: 2px;
+  height: 2px;
+  left: 14px;
+  position: absolute;
+  transition:
+    top 0.5s var(--ease),
+    transform 0.5s var(--ease);
+  width: 16px;
+}
+
+.line1 {
+  top: 17px;
+}
+
+.line2 {
+  top: 25px;
+}
+
+.open .line1 {
+  top: 21px;
+  transform: rotate(45deg);
+}
+
+.open .line2 {
+  top: 21px;
+  transform: rotate(-45deg);
+}
+
+/* ── Panel (compact only) ────────────────────────────────────────────── */
+.sheetWrap {
+  display: none;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows 0.5s var(--ease),
+    visibility 0s linear 0.5s;
+  visibility: hidden;
+}
+
+.open .sheetWrap {
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.5s var(--ease),
+    visibility 0s linear 0s;
+  visibility: visible;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sheetLinks {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 4px 24px 0;
+}
+
+.sheetLinks > li {
+  border-bottom: 1px solid var(--line);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.3s var(--soft),
+    transform 0.3s var(--soft);
+}
+
+.open .sheetLinks > li {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.6s;
+}
+
+.sheetLink {
+  margin-left: -9px; /* hang the "(" so labels align with the logo */
+  padding: 6px 0;
+}
+
+/* Compact accordion groups */
+.groupHead {
+  justify-content: space-between;
+  padding: 14px 0;
+  width: calc(100% + 9px);
+}
+
+.groupLabel {
+  align-items: center;
+  display: inline-flex;
+  font-size: 18px;
+  gap: 4px;
+}
+
+.groupIcon {
+  flex: none;
+  height: 12px;
+  position: relative;
+  width: 12px;
+}
+
+.groupIcon::before,
+.groupIcon::after {
+  background-color: currentColor;
+  border-radius: 2px;
+  content: "";
+  height: 1.6px;
+  left: 0;
+  margin-top: -0.8px;
+  position: absolute;
+  top: 50%;
+  transition: transform 0.45s var(--ease);
+  width: 12px;
+}
+
+.groupIcon::after {
+  transform: rotate(90deg);
+}
+
+.current .groupIcon::after {
+  transform: rotate(0deg);
+}
+
+.groupWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows 0.45s var(--ease),
+    visibility 0s linear 0.45s;
+  visibility: hidden;
+}
+
+.groupOpen {
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.45s var(--ease),
+    visibility 0s linear 0s;
+  visibility: visible;
+}
+
+.groupInner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.groupList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Services categories: a second, quieter accordion level */
+.subGroup + .subGroup {
+  border-top: 1px solid var(--line);
+}
+
+.subHead {
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  justify-content: space-between;
+  letter-spacing: -0.03em;
+  padding: 11px 0;
+  transition: color 0.35s var(--soft);
+  width: 100%;
+}
+
+.subHead:hover,
+.subHead.current {
+  color: var(--fg);
+}
+
+.subHead .groupIcon {
+  height: 10px;
+  width: 10px;
+}
+
+.subHead .groupIcon::before,
+.subHead .groupIcon::after {
+  width: 10px;
+}
+
+.subGroup .groupInner {
+  padding: 0 0 10px 14px;
+}
+
+.subHead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Industries / About: header + links, like the desktop columns */
+.section {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 8px;
+}
+
+.sectionTitle {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 6px 0 2px;
+}
+
+.sectionText {
+  color: var(--fg-muted);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.4;
+  margin: 4px 0 2px;
+}
+
+
+
+.groupLink {
+  align-items: center;
+  border-radius: 6px;
+  color: var(--fg-muted);
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 500;
+  gap: 6px;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  padding: 7px 0;
+  text-decoration: none;
+  transition: color 0.35s var(--soft);
+}
+
+.groupLink:hover {
+  color: var(--fg);
+}
+
+.groupLinkAccent {
+  color: var(--accent-text);
+}
+
+.groupLinkAccent:hover {
+  color: var(--accent-soft);
+}
+
+.groupArrow {
+  height: 14px;
+  width: 14px;
+}
+
+.sheetCtas {
+  display: flex;
+  gap: 8px;
+  padding: 20px 24px 32px;
+}
+
+.sheetCtas .cta {
+  flex: 1 1 0;
+  height: 48px;
+  padding: 0 12px;
+}
+
+/* ── Desktop (≥1200): the full island ────────────────────────────────── */
+@media (min-width: 1200px) {
+  .sheetWrap {
+    display: none !important;
+  }
+}
+
+/* ── Tablet / Phone (≤1199.98): logo + menu button, pill opens into a panel ── */
+@media (max-width: 1199.98px) {
+  .pill {
+    width: min(100%, 588px);
+  }
+
+  .row {
+    padding: 0 8px 0 24px;
+  }
+
+  .links,
+  .region,
+  .ctaDesktop {
+    display: none;
+  }
+
+  .toggle {
+    display: block;
+  }
+
+  .sheetWrap {
+    display: grid;
+  }
+
+  /* Open: the pill fits the viewport; header row fixed, links scroll inside,
+     the CTA row pinned to the bottom so the primary action is always in reach. */
+  .open {
+    max-height: calc(100dvh - 40px);
+  }
+
+  .open .sheetWrap {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Scrolls by touch, wheel and keyboard, with no visible scrollbar. */
+  .open .sheet {
+    -ms-overflow-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .open .sheet::-webkit-scrollbar {
+    display: none;
+  }
+
+  .open .sheetCtas {
+    background: linear-gradient(180deg, transparent 0, var(--brand-dark) 16px);
+    bottom: 0;
+    margin-top: auto;
+    padding-top: 24px;
+    position: sticky;
+    z-index: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill *,
+  .pill *::before,
+  .pill *::after,
+  .sheetWrap {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* Region flags (PDF: the US flag in the region pill) */
+.flag {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  display: block;
+  flex: none;
+  height: 14px;
+  object-fit: cover;
+  width: 19px;
+}
+
+.flagLg {
+  height: 18px;
+  width: 24px;
+}
+
+.regionText {
+  flex: 1 1 auto;
+}
+
+.regionOpt {
+  justify-content: flex-start;
+}
+
+.chip {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* Compact region row: label above, four equal chips (flags make them too wide to share a line). */
+.sheetRegion {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.chip {
+  justify-content: center;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+/* ── Region pill — separate from the nav (desktop), top right of the bar ── */
+.regionDock {
+  align-items: center;
+  background-color: var(--brand-dark);
+  border-radius: 32px;
+  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.45);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  color: var(--fg);
+  display: flex;
+  font-family: var(--ff-inter);
+  height: 60px;
+  padding: 0 9px;
+  pointer-events: auto;
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.regionDock .regionBtn {
+  box-shadow: none;
+}
+
+@media (max-width: 1199.98px) {
+  .regionDock {
+    display: none;
+  }
+}
+
+/* Open menu: dim the page so its buttons don't compete with the sheet. */
+.bar:has(> .open)::before {
+  background: rgba(0, 0, 0, 0.72);
+  content: "";
+  inset: 0;
+  position: fixed;
+  z-index: -1;
+}
+
+/* Phone tap targets: 44px minimum. */
+@media (max-width: 809.98px) {
+  .logo { height: 44px; margin: -6px 0; }
+  .groupLink { align-items: center; display: flex; min-height: 44px; }
+  .subHead { min-height: 44px; }
+  .chip { min-height: 44px; }
+}
