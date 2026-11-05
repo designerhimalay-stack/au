@@ -1,5 +1,5 @@
 ---
-// Home page.
+// Agentcraft site — home page.
 // Sections are React islands: above-the-fold and the fixed nav hydrate on load,
 // everything else when it scrolls near the viewport. The footer is static HTML.
 import Base from "../layouts/Base.astro";
@@ -34,7 +34,7 @@ const description = "AptaCloud modernises the systems mid-sized insurance, oil a
     <Dynamics client:visible />
     <Microsoft client:visible />
     <Azure client:visible />
-    <CTA client:visible />
+    <CTA client:idle />
   </main>
   <Footer />
 </Base>

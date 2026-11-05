@@ -1,6 +1,6 @@
 ---
 // Privacy policy: placeholder until AptaCloud supplies the approved policy text
-// Kept out of search results until then.
+// (launch blocker in docs/launch-checklist.md). Kept out of search results until then.
 import Site from "../layouts/Site.astro";
 import { CTA } from "../components/site/CTA";
 import { BRAND, asset } from "../brand/brand";
@@ -24,7 +24,7 @@ import { BRAND, asset } from "../brand/brand";
       <a class="back" href={asset("/")}>Back to the home page</a>
     </div>
   </section>
-  <CTA client:visible />
+  <CTA client:idle />
 </Site>
 
 <style>
