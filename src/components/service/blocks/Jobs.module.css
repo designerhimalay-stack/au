@@ -1,0 +1,10 @@
+/* Jobs: the widget's frame fills the section width; its height follows the widget's own messages. */
+
+.frame {
+  display: block;
+  width: 100%;
+  min-height: 560px;
+  height: 80vh;
+  border: 0;
+  background: transparent;
+}

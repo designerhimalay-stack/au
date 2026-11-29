@@ -38,13 +38,14 @@ deploy) keeps its static pages, and these pages are rendered per request from Po
 - the white papers list (`/whitepaper/`)
 - the sitemaps (below)
 
-Admin entries for a region are merged with the hand-written and imported content: they replace an item
-with the same slug and are otherwise added. Uploaded images and files are served from `/media/<id>`.
+Events and white papers come only from the admin: a region with none shows no Events or White papers link in the
+menu, no section on About, and its `/events/` and `/whitepaper/` pages answer 404. Blog posts are merged with the
+hand-written and imported ones: an admin post replaces one with the same slug and is otherwise added. Uploaded images and files are served from `/media/<id>`.
 Pages that do not list this content (services, industries, home, ...) are untouched. The "More from the
 blog" teasers on service pages show the hand-written posts only.
 
-Without `DATABASE_URL` (or if the database is unreachable) every one of those pages still works and shows
-just the hand-written content.
+Without `DATABASE_URL` (or if the database is unreachable) the blog still shows the hand-written posts; events
+and white papers are empty.
 
 ## Sitemaps
 
@@ -83,7 +84,7 @@ from a `.env` file you do not commit: `node --env-file=.env tools/cms/import-wp.
 - The 77 posts already curated in this repo keep their reviewed text, excerpts and images; every other post is
   converted from the live HTML.
 - Re-running is safe: a slug that is already in the region is skipped. `--existing update` replaces it instead.
-- Events and the white paper are imported too, from the hand-written ones in the repo (the live US site has only one of each), into all four regions, because every region's site shows them today. Use `--kind blog` or `--kind event,whitepaper` to import one part, and `--region` to limit regions. An imported event replaces the hand-written one with the same slug, and the imported white paper replaces the hand-written one with the same title.
+- Events and the white paper are imported too, from `tools/cms/seed/events-and-paper.json` (the copy the site launched with; the live US site has only one of each), into the US region only, as on the live sites. Use `--kind blog` or `--kind event,whitepaper` to import one part, and `--region` to choose regions (for example `--region us,in`). Other regions get events and white papers when someone adds them in the admin; until then they have no Events or White papers link.
 - `.cache/wp-import/` holds the raw API responses, `report.json`, and `redirects.csv` (old live URL to new URL,
   only the ones that differ, for the cutover redirects).
 

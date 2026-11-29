@@ -295,6 +295,11 @@ export type Block =
       items: { name: string; role: string; text?: string; photo?: ServicePhoto; badge?: string }[];
     })
   | (Head & {
+      /** Open roles: an embedded page from the oERP jobs widget, which lists every active job. */
+      kind: "jobs";
+      src: string;
+    })
+  | (Head & {
       kind: "offices";
       /** Office locations: flag, city, address, and the local time there. */
       items: { country: string; flag: string; city: string; address?: string; timeZone: string; label?: string }[];

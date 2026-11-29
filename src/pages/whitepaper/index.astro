@@ -5,13 +5,18 @@ import { notFound } from "../../lib/not-found";
 import ServicePage from "../../components/service/ServicePage.astro";
 import { SERVICE_PAGES } from "../../data/services";
 import { loadCms } from "../../data/cms-live";
+import { paperItemsWith } from "../../data/services/layouts/company";
 
 // A region without this page (some are region-only) answers with its 404 page.
 if (!SERVICE_PAGES.some((p) => p.slug === "whitepaper")) {
   return notFound();
 }
-Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
 const cms = await loadCms();
+// No white papers for this region: no page, no menu link.
+if (paperItemsWith(cms).length === 0) {
+  return notFound();
+}
+Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
 ---
 
 <ServicePage slug="whitepaper" cms={cms} />

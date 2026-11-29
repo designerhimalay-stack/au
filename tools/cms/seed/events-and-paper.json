@@ -1,0 +1,72 @@
+{
+  "events": [
+    {
+      "slug": "connected-claims-usa-2026",
+      "name": "Connected Claims USA 2026",
+      "start": "2026-11-03",
+      "end": "2026-11-04",
+      "venue": "Signia by Hilton Orlando Bonnet Creek, 14100 Bonnet Creek Resort Lane, Orlando, FL 32821",
+      "city": "Orlando, FL",
+      "text": "Claims leaders met in Orlando to discuss AI, ecosystem integration, and the future of claims operations. AptaCloud's team talked with carriers about using AI for claims triage, and about connecting claims data across their systems.",
+      "register": "https://resources.reutersevents.com/connected-claims-usa-2026-experience",
+      "alt": "Connected Claims USA 2026, 3 to 4 November 2026, Orlando"
+    },
+    {
+      "slug": "insurtech-america",
+      "name": "Insurtech America",
+      "start": "2026-05-13",
+      "end": "2026-05-14",
+      "venue": "Connecticut Convention Center, Hartford, CT",
+      "city": "Hartford, CT",
+      "text": "Insurers and insurtech teams met in Hartford to discuss new AI regulation, data privacy, compliant claims processing, and automated underwriting. AptaCloud was there to talk about adopting AI on a foundation of data insurers can trust.",
+      "register": "",
+      "alt": "Attendees talking in front of the Insurtech Hartford Symposium sponsor wall"
+    },
+    {
+      "slug": "midsize-enterprise-summit",
+      "name": "Midsize Enterprise Summit",
+      "start": "2026-04-26",
+      "end": "2026-04-28",
+      "venue": "Marriott Marquis Houston, Houston, TX",
+      "city": "Houston, TX",
+      "text": "Technology leaders from mid-sized businesses met in Houston to compare notes on AI, cloud, and security. AptaCloud talked with them about putting AI to work on the systems they already run.",
+      "register": "",
+      "alt": "A speaker presenting to a seated audience at the Midsize Enterprise Summit"
+    },
+    {
+      "slug": "ai-in-oil-gas",
+      "name": "AI in Oil & Gas",
+      "start": "2026-04-08",
+      "end": "2026-04-09",
+      "venue": "Hyatt Regency Houston West, Houston, TX",
+      "city": "Houston, TX",
+      "text": "Operators and service companies met in Houston to discuss AI for predictive maintenance, production, and field operations. AptaCloud joined the conversation on turning sensor and maintenance data into work orders and decisions.",
+      "register": "",
+      "alt": "A speaker on stage at the AI in Oil & Gas conference in front of a full room"
+    },
+    {
+      "slug": "convergence-ai-dallas",
+      "name": "Convergence AI Dallas",
+      "start": "2026-03-30",
+      "end": "2026-03-31",
+      "venue": "Irving Convention Center, Irving, TX",
+      "city": "Irving, TX",
+      "text": "AI leaders met in Irving for talks, panels, and live demonstrations on where AI goes next in business. AptaCloud attended to meet teams taking AI from pilots into production.",
+      "register": "",
+      "alt": "An audience watching talks under blue stage light at a technology conference"
+    }
+  ],
+  "paper": {
+    "title": "Reducing Cloud Expenditure with Cost-Effective Azure Solutions",
+    "topic": "Microsoft Azure",
+    "summary": "Microsoft Azure gives organisations scale, agility, and global reach, but without strategic oversight that flexibility can turn into unchecked spend. This white paper looks at why Azure costs grow, and how to keep them under control.",
+    "points": [
+      "Why Azure costs climb: complex pricing and a wide range of services",
+      "Why cloud spending is one of the hardest things for organisations to manage",
+      "How strategic oversight keeps Azure flexible and affordable"
+    ],
+    "alt": "Cover of the white paper Reducing Cloud Expenditure with Cost-Effective Azure Solutions",
+    "cover": "/images/photos/company/paper-azure-costs.jpg",
+    "slug": "reducing-cloud-expenditure-with-cost-effective-azure-solutions"
+  }
+}

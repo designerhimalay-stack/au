@@ -3,17 +3,20 @@
 import type { APIRoute } from "astro";
 import { SERVICE_PAGES, isNoindex } from "../data/services";
 import { urlset } from "../lib/sitemap";
+import { loadCms } from "../data/cms-live";
 
 export const prerender = false;
 
 const BUILT = __BUILT_AT__;
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site }) => {
+  const cms = await loadCms();
+  const hidden = new Set([...(cms.events.length ? [] : ["events"]), ...(cms.papers.length ? [] : ["whitepaper"])]);
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const url = (path: string) => new URL(`${base}${path}`, site).href;
   return urlset([
     { loc: url("/"), lastmod: BUILT, priority: "1.0" },
-    ...SERVICE_PAGES.filter((p) => !isNoindex(p.slug)).map((p) => ({
+    ...SERVICE_PAGES.filter((p) => !isNoindex(p.slug) && !hidden.has(p.slug)).map((p) => ({
       loc: url(`/${p.slug}/`),
       lastmod: BUILT,
       priority: p.category === "industries" ? "0.9" : p.category === "company" ? "0.6" : "0.8",

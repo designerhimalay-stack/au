@@ -5,7 +5,7 @@
 // mismatched highlights, an out-of-vertical healthcare event).
 
 import { asset } from "@/brand/brand";
-import { EMPTY_CMS, FALLBACK_EVENT_PHOTO, FALLBACK_PAPER_COVER, type CmsData } from "../../cms";
+import { FALLBACK_EVENT_PHOTO, FALLBACK_PAPER_COVER, type CmsData } from "../../cms";
 import type { Block, CompanyEvent, ServiceLayout } from "../types";
 import { COMPANY_STATS } from "./shared";
 
@@ -21,67 +21,7 @@ const OFFICES: Extract<Block, { kind: "offices" }>["items"] = [
   { country: "Colombia", flag: "co", city: "Delivery team", timeZone: "America/Bogota" },
 ];
 
-const EV = "/images/photos/company/events";
-
-/** Every event, newest first. Each has its own page (/events/<slug>/) and its own image, taken from the
- *  event's page on the live site; Convergence AI Dallas has only a 317px image there, so a conference
- *  photo stands in (client, 2026-11-20). */
-const STATIC_EVENTS: CompanyEvent[] = [
-  {
-    slug: "connected-claims-usa-2026",
-    name: "Connected Claims USA 2026",
-    start: "2026-11-03",
-    end: "2026-11-04",
-    venue: "Signia by Hilton Orlando Bonnet Creek, 14100 Bonnet Creek Resort Lane, Orlando, FL 32821",
-    city: "Orlando, FL",
-    text: "Claims leaders met in Orlando to discuss AI, ecosystem integration, and the future of claims operations. AptaCloud's team talked with carriers about using AI for claims triage, and about connecting claims data across their systems.",
-    register: "https://resources.reutersevents.com/connected-claims-usa-2026-experience",
-    photo: { src: `${EV}/connected-claims-usa-2026.jpg`, alt: "Connected Claims USA 2026, 3 to 4 November 2026, Orlando", position: "50% 50%" },
-  },
-  {
-    slug: "insurtech-america",
-    name: "Insurtech America",
-    start: "2026-05-13",
-    end: "2026-05-14",
-    venue: "Connecticut Convention Center, Hartford, CT",
-    city: "Hartford, CT",
-    text: "Insurers and insurtech teams met in Hartford to discuss new AI regulation, data privacy, compliant claims processing, and automated underwriting. AptaCloud was there to talk about adopting AI on a foundation of data insurers can trust.",
-    photo: { src: `${EV}/insurtech-america.jpg`, alt: "Attendees talking in front of the Insurtech Hartford Symposium sponsor wall", position: "50% 50%" },
-  },
-  {
-    slug: "midsize-enterprise-summit",
-    name: "Midsize Enterprise Summit",
-    start: "2026-04-26",
-    end: "2026-04-28",
-    venue: "Marriott Marquis Houston, Houston, TX",
-    city: "Houston, TX",
-    text: "Technology leaders from mid-sized businesses met in Houston to compare notes on AI, cloud, and security. AptaCloud talked with them about putting AI to work on the systems they already run.",
-    photo: { src: `${EV}/midsize-enterprise-summit.jpg`, alt: "A speaker presenting to a seated audience at the Midsize Enterprise Summit", position: "50% 50%" },
-  },
-  {
-    slug: "ai-in-oil-gas",
-    name: "AI in Oil & Gas",
-    start: "2026-04-08",
-    end: "2026-04-09",
-    venue: "Hyatt Regency Houston West, Houston, TX",
-    city: "Houston, TX",
-    text: "Operators and service companies met in Houston to discuss AI for predictive maintenance, production, and field operations. AptaCloud joined the conversation on turning sensor and maintenance data into work orders and decisions.",
-    photo: { src: `${EV}/ai-in-oil-gas.jpg`, alt: "A speaker on stage at the AI in Oil & Gas conference in front of a full room", position: "50% 50%" },
-  },
-  {
-    slug: "convergence-ai-dallas",
-    name: "Convergence AI Dallas",
-    start: "2026-03-30",
-    end: "2026-03-31",
-    venue: "Irving Convention Center, Irving, TX",
-    city: "Irving, TX",
-    text: "AI leaders met in Irving for talks, panels, and live demonstrations on where AI goes next in business. AptaCloud attended to meet teams taking AI from pilots into production.",
-    photo: { src: `${EV}/convergence-ai-dallas.jpg`, alt: "An audience watching talks under blue stage light at a technology conference", position: "50% 50%" },
-  },
-];
-
-/** Events for this region's site: the admin's events (an admin event replaces a hand-written one with the same
- *  slug) and the hand-written ones, newest first. Pass the CMS data read for the request. */
+/** Events for this region's site: the admin's events, newest first. Pass the CMS data read for the request. */
 export const eventsWith = (cms: CmsData): CompanyEvent[] =>
   [
     ...cms.events.map((e): CompanyEvent => ({
@@ -95,14 +35,11 @@ export const eventsWith = (cms: CmsData): CompanyEvent[] =>
       register: e.register,
       photo: e.photo ?? { src: FALLBACK_EVENT_PHOTO, alt: e.name, position: "50% 50%" },
     })),
-    ...STATIC_EVENTS.filter((e) => !cms.events.some((c) => c.slug === e.slug)),
   ].sort((a, b) => b.start.localeCompare(a.start));
-
-export const EVENTS: CompanyEvent[] = eventsWith(EMPTY_CMS);
 
 type PaperItem = Extract<Block, { kind: "papers" }>["items"][number];
 
-/** The admin's white papers for this region, listed ahead of the hand-written ones. */
+/** The admin's white papers for this region. */
 export const paperItemsWith = (cms: CmsData): PaperItem[] =>
   cms.papers.map((p) => ({
     title: p.title,
@@ -229,8 +166,7 @@ export const COMPANY_LAYOUTS: Record<string, ServiceLayout> = {
         tag: "Events",
         icon: "clock",
         heading: "Where to meet us next.",
-        next: EVENTS[0],
-        past: EVENTS.slice(1, 3),
+        past: [],
         all: asset("/events/"),
       },
       {
@@ -250,38 +186,14 @@ export const COMPANY_LAYOUTS: Record<string, ServiceLayout> = {
     stats: COMPANY_STATS,
     blocks: [
       {
-        kind: "split",
-        id: "who-we-are",
-        tag: "Who we are",
+        kind: "jobs",
+        id: "open-roles",
+        tag: "Open roles",
         icon: "team",
-        heading: "Senior engineers, real systems, three industries.",
-        body: ["We work with mid-sized businesses in insurance, oil and gas, and engineering and construction, on the systems they depend on every day. The work is hands-on, and it reaches production."],
-        list: "cards",
-        photo: { src: `${C}/careers-team.jpg`, alt: "A team of colleagues working at computers in a modern office", position: "50% 45%" },
-        items: [
-          { title: "Senior-led delivery", text: "Experienced specialists lead every project, from the first workshop to go-live.", icon: "team" },
-          { title: "AI-first technology", text: "AI on Azure, Microsoft Fabric, Power BI, Dynamics 365, and Copilot, with AWS and Anthropic where they fit.", icon: "cloud" },
-          { title: "Industries known in depth", text: "Insurance, oil and gas, and engineering and construction, so the work builds on itself.", icon: "target" },
-          { title: "Proof before commitment", text: "Ideas are proven on client data with a proof of concept before full delivery.", icon: "spark" },
-        ],
-      },
-      {
-        kind: "cards",
-        id: "what-we-work-on",
-        style: "mark",
-        tag: "The work",
-        icon: "layers",
-        heading: "What you would work on.",
-        lead: "Our service lines, each with its own projects and specialists.",
-        cols: 3,
-        items: [
-          { title: "AI consulting", text: "Finding where AI pays off, then taking it from pilot to production.", icon: "spark", href: asset("/ai-consulting/") },
-          { title: "Data engineering", text: "The data platforms that reporting and AI depend on.", icon: "db", href: asset("/data-engineering/") },
-          { title: "Application modernisation", text: "Keeping the systems businesses run on, and making them connect and scale.", icon: "layers", href: asset("/application-modernization/") },
-          { title: "Microsoft 365", text: "Productivity, collaboration, and security for whole organisations.", mark: "m365", href: asset("/services/microsoft/microsoft-365/") },
-          { title: "Dynamics 365", text: "Finance, operations, and customer systems for growing businesses.", mark: "dynamics", href: asset("/services/microsoft/microsoft-dynamics-365/") },
-          { title: "Azure and AWS", text: "Migrating, running, securing, and optimising cloud workloads.", mark: "azure", href: asset("/azure-hosting/") },
-        ],
+        heading: "Current openings.",
+        lead: "Every role we are hiring for right now, straight from our hiring system.",
+        tone: "white",
+        src: "https://oerp.otssolutions.com/widget/jobs/10345d209d020d1f5e2c77938a6ca9e9",
       },
       {
         kind: "offices",
@@ -312,16 +224,7 @@ export const COMPANY_LAYOUTS: Record<string, ServiceLayout> = {
         icon: "doc",
         heading: "Our white papers.",
         lead: "Detailed guides you can read, share, and come back to.",
-        items: [
-          {
-            title: "Reducing Cloud Expenditure with Cost-Effective Azure Solutions",
-            topic: "Microsoft Azure",
-            summary: "Microsoft Azure gives organisations scale, agility, and global reach, but without strategic oversight that flexibility can turn into unchecked spend. This white paper looks at why Azure costs grow, and how to keep them under control.",
-            points: ["Why Azure costs climb: complex pricing and a wide range of services", "Why cloud spending is one of the hardest things for organisations to manage", "How strategic oversight keeps Azure flexible and affordable"],
-            cover: { src: `${C}/paper-azure-costs.jpg`, alt: "Cover of the white paper Reducing Cloud Expenditure with Cost-Effective Azure Solutions" },
-            href: "https://aptacloud.com/whitepaper/reducing-cloud-expenditure-with-cost-effective-azure-solutions/",
-          },
-        ],
+        items: [],
       },
       {
         kind: "posts",
@@ -349,8 +252,7 @@ export const COMPANY_LAYOUTS: Record<string, ServiceLayout> = {
         icon: "clock",
         heading: "Upcoming and past events.",
         lead: "The conferences where you can meet AptaCloud's leadership.",
-        next: EVENTS[0],
-        past: EVENTS.slice(1),
+        past: [],
       },
     ],
   },

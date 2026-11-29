@@ -1,6 +1,5 @@
 // Imports content into the admin database: the blog posts of the live WordPress sites (aptacloud.com, /in and
-// /uae), each into its own region, plus the events and white paper that are hand-written in this repo
-// (src/data/services/layouts/company.ts) so they can be managed in the admin. Read-only on the WordPress side
+// /uae), each into its own region, plus the launch events and white paper (tools/cms/seed) so they can be managed in the admin. Read-only on the WordPress side
 // (public REST API, no login).
 //
 //   node tools/cms/import-wp.mjs                         dry run: fetch, convert and report; writes nothing
@@ -9,8 +8,8 @@
 // Options
 //   --kind blog,event,whitepaper  what to import (default: all three)
 //   --region us|au|in|uae   only these regions (repeat or comma-separate). Default: blogs go to us, in and uae
-//                           (AU has no live site, so its blog starts empty); events and the white paper go to all
-//                           four, because every region's site shows them today.
+//                           (AU has no live site, so its blog starts empty); events and the white paper go to us
+//                           only, as on the live sites. Name other regions to add them there too.
 //   --existing skip|update  what to do with a post whose slug is already in that region: leave it (default) or
 //                           replace it with the imported version
 //   --limit N               first N posts per region (to try it out)
@@ -26,8 +25,8 @@
 // For those slugs the curated text, excerpt and images are imported instead of the live copy, so nothing the
 // site already shows gets worse. Every other post is converted from the live HTML (tools/cms/wp-clean.mjs).
 //
-// Events and white papers are not imported: the live sites have one of each, and both are already in the
-// site's own content (src/data/services/layouts/company.ts).
+// Events and the white paper are not read from WordPress (the live US site has only one of each). They come from
+// tools/cms/seed/events-and-paper.json, the copy the new site launched with; their pictures are read from public/.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -66,7 +65,7 @@ for (const k of KINDS) if (!["blog", "event", "whitepaper"].includes(k)) throw n
 const picked = optionList("region");
 for (const r of picked) if (!ALL_REGIONS.includes(r)) throw new Error(`Unknown region "${r}". Use ${ALL_REGIONS.join(", ")}.`);
 const regions = (picked.length ? picked : Object.keys(SOURCES)).filter((r) => SOURCES[r]);
-const staticRegions = picked.length ? picked : ALL_REGIONS;
+const staticRegions = picked.length ? picked : ["us"];
 if (!["skip", "update"].includes(EXISTING)) throw new Error('--existing must be "skip" or "update".');
 if (!["published", "draft"].includes(STATUS)) throw new Error('--status must be "published" or "draft".');
 mkdirSync(CACHE, { recursive: true });
@@ -495,48 +494,9 @@ if (KINDS.has("blog")) {
 
 /* ── Events and the white paper, from this repo ── */
 
-const COMPANY = readFileSync(join(ROOT, "src/data/services/layouts/company.ts"), "utf8");
-const jsonString = (s) => JSON.parse(`"${s}"`);
-
-function staticEvents() {
-  const start = COMPANY.indexOf("const STATIC_EVENTS: CompanyEvent[] = [");
-  const block = COMPANY.slice(start, COMPANY.indexOf("\n];", start));
-  const field = (chunk, name) => {
-    const m = chunk.match(new RegExp(`\\b${name}: "((?:[^"\\\\]|\\\\.)*)"`));
-    return m ? jsonString(m[1]) : "";
-  };
-  const events = block.split(/\n  \{\n/).slice(1).map((chunk) => ({
-    slug: field(chunk, "slug"),
-    name: field(chunk, "name"),
-    start: field(chunk, "start"),
-    end: field(chunk, "end"),
-    venue: field(chunk, "venue"),
-    city: field(chunk, "city"),
-    text: field(chunk, "text"),
-    register: field(chunk, "register"),
-    alt: field(chunk, "alt"),
-  }));
-  const expected = (block.match(/^ {4}slug: /gm) ?? []).length;
-  if (!events.length || events.length !== expected || events.some((e) => !e.slug || !e.name || !e.start)) {
-    throw new Error("Could not read the hand-written events from company.ts; its layout changed.");
-  }
-  return events;
-}
-
-function staticPaper() {
-  const at = COMPANY.indexOf('kind: "papers",');
-  const chunk = COMPANY.slice(at, COMPANY.indexOf("kind: \"posts\"", at));
-  const field = (name) => {
-    const m = chunk.match(new RegExp(`\\b${name}: "((?:[^"\\\\]|\\\\.)*)"`));
-    return m ? jsonString(m[1]) : "";
-  };
-  const points = [...(chunk.match(/points: \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => jsonString(m[1]));
-  const cover = chunk.match(/cover: \{ src: `\$\{C\}([^`]+)`/)?.[1];
-  const href = field("href");
-  const paper = { title: field("title"), topic: field("topic"), summary: field("summary"), points, alt: field("alt"), cover: cover ? `/images/photos/company${cover}` : "", slug: slugify(href.split("/").filter(Boolean).pop() ?? field("title")) };
-  if (!paper.title || !paper.summary || !paper.points.length) throw new Error("Could not read the hand-written white paper from company.ts; its layout changed.");
-  return paper;
-}
+const SEED = JSON.parse(readFileSync(join(ROOT, "tools/cms/seed/events-and-paper.json"), "utf8"));
+const staticEvents = () => SEED.events;
+const staticPaper = () => SEED.paper;
 
 const coverFrom = (path, alt) => ({ source: path, bytes: () => readLocal(join(ROOT, "public", path)), alt });
 

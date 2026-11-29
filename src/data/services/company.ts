@@ -54,7 +54,7 @@ export const COMPANY_PAGES: ServicePage[] = [
       label: "Send us your details",
       short: "Send your details",
       heading: "Work with us.",
-      lead: "There are no roles listed right now. Tell us about yourself and the work you want to do, and we will keep your details for future roles.",
+      lead: "Do not see a role that fits? Tell us about yourself and the work you want to do, and we will keep your details for future roles.",
     },
     stack: MICROSOFT_STACK,
     faqs: [],

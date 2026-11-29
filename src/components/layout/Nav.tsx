@@ -8,7 +8,7 @@
 // Behaviour: smooth anchor scroll and a menu guard (scroll lock, Esc closes, focus
 // trap, closes when leaving the compact range).
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { BRAND, PRIMARY_CTA, asset } from "@/brand/brand";
 import { Logo } from "@/brand/Logo";
@@ -16,7 +16,7 @@ import { REGION, REGIONS as ALL_REGIONS, REGION_ORDER, regionHome } from "@/bran
 import { RollingText } from "@/components/ui/RollingText";
 import { cn } from "@/lib/utils";
 import styles from "./Nav.module.css";
-import { MENUS, promoCta, type NavMenu } from "./nav/menus";
+import { MENUS, filterMenus, promoCta, type NavMenu } from "./nav/menus";
 import { MegaPanel, useOnHome } from "./nav/MegaPanel";
 
 // Region switcher: each region is its own site (src/brand/regions.ts); picking
@@ -128,6 +128,19 @@ export function Nav({ cta = DEFAULT_CTA }: { cta?: NavCta }) {
   const TALK = cta;
   const onHome = useOnHome();
   const [open, setOpen] = useState(false);
+  // Events and White papers are in the menu only when this region has some; the page cannot know at build time.
+  const [has, setHas] = useState({ events: false, papers: false });
+  useEffect(() => {
+    let live = true;
+    fetch(asset("/nav-links.json"))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => live && d && setHas({ events: Boolean(d.events), papers: Boolean(d.papers) }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const menus = useMemo(() => filterMenus(MENUS, has), [has]);
   const [drop, setDrop] = useState<string | null>(null); // desktop dropdown
   const [group, setGroup] = useState<string | null>(null); // compact accordion
   const [sub, setSub] = useState<string | null>(null); // compact Services category
@@ -380,7 +393,7 @@ export function Nav({ cta = DEFAULT_CTA }: { cta?: NavCta }) {
           </a>
 
           <ul ref={linksRef} className={cn(styles.links, drop && styles.linksActive)}>
-            {MENUS.map((menu) => {
+            {menus.map((menu) => {
               const isOpen = drop === menu.id;
               const panelId = `${uid}-${menu.id}-panel`;
               return (
@@ -438,7 +451,7 @@ export function Nav({ cta = DEFAULT_CTA }: { cta?: NavCta }) {
         <div className={styles.sheetWrap}>
           <div ref={sheetRef} id={sheetId} className={styles.sheet}>
             <ul className={styles.sheetLinks}>
-              {MENUS.map((menu, i) => {
+              {menus.map((menu, i) => {
                 const isOpen = group === menu.id;
                 const listId = `${uid}-${menu.id}-group`;
                 return (

@@ -18,7 +18,8 @@ import { REGION, local } from "@/brand/regions";
  *  Labels mirror src/data/services; kept here so the nav island stays light. */
 const svc = (label: string, slug: string): NavLink => ({ label, href: asset(`/${slug}/`) });
 
-export type NavLink = { label: string; href: string };
+/** `needs` marks a link that only appears when the region has that content (see filterMenus). */
+export type NavLink = { label: string; href: string; needs?: "events" | "papers" };
 /** `href` makes the column heading a link (the industry overview page, client 2026-11-20). */
 export type NavColumn = { title: string; href?: string; text?: string; links: NavLink[] };
 export type NavPromo = {
@@ -359,6 +360,13 @@ const REGIONAL_INDUSTRIES: NavMenu = {
   ],
 };
 
+// Events and white papers are listed only for a region that has some (the menu asks /nav-links.json).
+const RESOURCES: NavLink[] = [
+  { label: `${BRAND.name} blog`, href: asset("/blog/") },
+  { label: "Events", href: asset("/events/"), needs: "events" },
+  { label: "White papers", href: asset("/whitepaper/"), needs: "papers" },
+];
+
 const ABOUT: NavMenu = {
   id: "about",
   label: "About",
@@ -378,16 +386,10 @@ const ABOUT: NavMenu = {
           links: [
             { label: `About ${BRAND.name}`, href: asset("/about-us/") },
             { label: "Locations", href: asset("/about-us/#locations") },
-            { label: "Events", href: asset("/events/") },
+            { label: "Careers", href: asset("/careers/") },
           ],
         },
-        {
-          title: "Resources",
-          links: [
-            { label: "Blogs", href: asset("/blog/") },
-            { label: "White papers", href: asset("/whitepaper/") },
-          ],
-        },
+        { title: "Resources", links: RESOURCES },
       ]
     : [
         {
@@ -397,17 +399,10 @@ const ABOUT: NavMenu = {
             { label: "Our story", href: asset("/about-us/#our-story") },
             { label: "Leadership team", href: asset("/about-us/#leadership") },
             { label: "Locations", href: asset("/about-us/#locations") },
-          ],
-        },
-        {
-          title: "Resources",
-          links: [
             { label: "Careers", href: asset("/careers/") },
-            { label: "Events", href: asset("/events/") },
-            { label: "White papers", href: asset("/whitepaper/") },
-            { label: `${BRAND.name} blog`, href: asset("/blog/") },
           ],
         },
+        { title: "Resources", links: RESOURCES },
       ],
 };
 
@@ -458,3 +453,12 @@ export const MENUS: NavMenu[] = local<NavMenu[]>({
   in: [{ id: "services", label: "Solutions", kind: "tabs", tabsTitle: "What we do", tabs: REGIONAL_TABS }, REGIONAL_INDUSTRIES, ABOUT],
   uae: [{ id: "services", label: "Solutions", kind: "tabs", tabsTitle: "What we do", tabs: REGIONAL_TABS }, REGIONAL_INDUSTRIES, ABOUT],
 });
+
+/** The menus without the links whose content this region does not have. */
+export function filterMenus(menus: NavMenu[], has: { events: boolean; papers: boolean }): NavMenu[] {
+  const keep = (l: NavLink) => !l.needs || has[l.needs === "events" ? "events" : "papers"];
+  return menus.map((m): NavMenu => {
+    if (m.kind !== "columns") return m;
+    return { ...m, columns: m.columns.map((c) => ({ ...c, links: c.links.filter(keep) })) };
+  });
+}

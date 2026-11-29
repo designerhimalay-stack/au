@@ -54,6 +54,7 @@ import { Ledger } from "./blocks/Ledger";
 import { Focus } from "./blocks/Focus";
 import { Posts } from "./blocks/Posts";
 import { People } from "./blocks/People";
+import { Jobs } from "./blocks/Jobs";
 import { Offices } from "./blocks/Offices";
 import { Events } from "./blocks/Events";
 import { Papers } from "./blocks/Papers";
@@ -79,18 +80,15 @@ const live = blogWith(cms);
 const liveEvents = eventsWith(cms);
 const livePapers = paperItemsWith(cms);
 // The blog, events and white paper blocks list what the admin holds right now, not what was built in.
-const blocks: Block[] = (layout?.blocks ?? []).map((b): Block => {
-  if (b.kind === "events") {
-    const past = b.all ? liveEvents.slice(1, 1 + b.past.length) : liveEvents.slice(1);
-    return { ...b, next: liveEvents[0], past };
-  }
-  if (b.kind === "papers") {
-    // A paper imported into the admin replaces the hand-written one with the same title.
-    const own = new Set(livePapers.map((p) => p.title.toLowerCase()));
-    return { ...b, items: [...livePapers, ...b.items.filter((i) => !own.has(i.title.toLowerCase()))] };
-  }
-  return b;
-});
+// A region with no events (or no white papers) shows neither the section nor the link to its page.
+const blocks: Block[] = (layout?.blocks ?? [])
+  .filter((b) => !(b.kind === "events" && liveEvents.length === 0) && !(b.kind === "papers" && livePapers.length === 0))
+  .map((b): Block => {
+    // The About page shows the next event and two past ones; the events page shows them all.
+    if (b.kind === "events") return { ...b, next: liveEvents[0], past: b.all ? liveEvents.slice(1, 3) : liveEvents.slice(1) };
+    if (b.kind === "papers") return { ...b, items: livePapers };
+    return b;
+  });
 const blogCards = live.indexPosts.map(live.card);
 const CYCLE: Tone[] = ["tint", "white", "dark"];
 const after = (t: Tone) => CYCLE[(CYCLE.indexOf(t) + 1) % 3];
@@ -271,6 +269,8 @@ const jsonLd = [
             <Posts client:visible block={b} tone={tone} />
           ) : b.kind === "people" ? (
             <People client:visible block={b} tone={tone} />
+          ) : b.kind === "jobs" ? (
+            <Jobs client:visible block={b} tone={tone} />
           ) : b.kind === "offices" ? (
             <Offices client:visible block={b} tone={tone} />
           ) : b.kind === "events" ? (
