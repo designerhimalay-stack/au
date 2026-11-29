@@ -10,6 +10,7 @@
     "preview": "astro preview",
     "lint": "astro sync && tsc --noEmit",
     "build:cms": "astro build --root cms",
+    "cms:import": "node tools/cms/import-wp.mjs",
     "dev:cms": "astro dev --root cms --port 4322",
     "db:migrate": "node --experimental-strip-types cms/src/cms/migrate.ts",
     "lint:cms": "astro sync --root cms && tsc --noEmit -p cms"
@@ -41,6 +42,7 @@
     "playwright-core": "^1.64.1",
     "sharp": "^0.35.5",
     "tailwindcss": "^4",
+    "ultrahtml": "^1.7.0",
     "typescript": "^5"
   }
 }

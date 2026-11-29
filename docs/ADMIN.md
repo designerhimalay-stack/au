@@ -60,6 +60,33 @@ Rendered per request for each region, shaped like the live sites' Yoast sitemaps
 `/sitemap.xml` (and `/au/sitemap.xml`, ...) redirect to the index, as on the live sites. New posts and events
 appear in the sitemap as soon as they are published. `robots.txt` at the root lists all four indexes.
 
+## Importing the live WordPress blogs
+
+`tools/cms/import-wp.mjs` copies the posts of the three live sites into the database, each into its own
+region (US 165, IN 23, UAE 5; AU has no live site and starts empty). It only reads the public WordPress API,
+so no WordPress login is needed.
+
+```bash
+npm run cms:import                       # dry run: fetches, converts, reports; writes nothing
+npm run cms:import -- --apply            # the real import
+npm run cms:import -- --apply --region in --limit 3   # try it on a few first
+```
+
+For `--apply` set `DATABASE_URL` (Railway's **public** Postgres URL when running from your own machine) and the
+bucket variables the web service uses (`BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `ENDPOINT`), for example
+from a `.env` file you do not commit: `node --env-file=.env tools/cms/import-wp.mjs --apply`.
+
+- Posts land as **published**, with their original date, in the matching region. Use `--status draft` to review first.
+- Topics are created from the WordPress categories; the post's author is matched to an admin user by name,
+  otherwise it is shown as "AptaCloud".
+- Pictures are downloaded, resized to at most 1600px and stored in the bucket (`/media/<id>`).
+- The 77 posts already curated in this repo keep their reviewed text, excerpts and images; every other post is
+  converted from the live HTML.
+- Re-running is safe: a slug that is already in the region is skipped. `--existing update` replaces it instead.
+- The single live event and white paper are not imported (both are already in the site's own content).
+- `.cache/wp-import/` holds the raw API responses, `report.json`, and `redirects.csv` (old live URL to new URL,
+  only the ones that differ, for the cutover redirects).
+
 ## Running it
 
 ```bash
