@@ -4,8 +4,9 @@ import { cleanRegions, isRegion, REGION_IDS, type RegionId } from "@/cms/regions
 /* Who may touch which region.
    - admin: every region.
    - contributor: only the regions listed on their account.
-   The "working in" scope is a convenience on top: it narrows lists and the dashboard to
-   one region (or all the person may reach) and is remembered in a cookie. */
+   The "working in" scope is always one country: it narrows lists and the dashboard to that
+   region, pre-selects it on new entries, and is remembered in a cookie. Until one is picked
+   it is the first region the person may reach. */
 
 export const SCOPE_COOKIE = "cms_region";
 
@@ -41,7 +42,7 @@ interface CookieReader {
 }
 
 export interface Scope {
-  /** The single region picked in the switcher, or null for "all my regions". */
+  /** The country being worked in (null only when the person has no regions at all). */
   selected: RegionId | null;
   /** Regions to filter by. */
   regions: RegionId[];
@@ -52,11 +53,9 @@ export interface Scope {
 export const currentScope = (cookies: CookieReader, user: Pick<UserRow, "role" | "regions">): Scope => {
   const allowed = allowedRegions(user);
   const raw = cookies.get(SCOPE_COOKIE)?.value;
-  const selected = raw && isRegion(raw) && allowed.includes(raw) ? raw : null;
+  const selected = raw && isRegion(raw) && allowed.includes(raw) ? raw : (allowed[0] ?? null);
   return { selected, regions: selected ? [selected] : allowed, allowed };
 };
 
-/** Regions to pre-tick on a new entry: the one being worked in, or the only one the person has. Never "everything":
-    publishing to every country site should be a deliberate choice. */
-export const defaultRegions = (scope: Scope): RegionId[] =>
-  scope.selected ? [scope.selected] : scope.allowed.length === 1 ? scope.allowed : [];
+/** Region pre-selected on a new entry: the one being worked in. */
+export const defaultRegions = (scope: Scope): RegionId[] => (scope.selected ? [scope.selected] : []);

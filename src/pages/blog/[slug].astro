@@ -4,11 +4,13 @@
 // shown as published; the site's own chrome follows the regional spelling. Header (tint) with the
 // cover beside the title, the article (white) with an "On this page" sidebar, related reading
 // (tint), then the contact form.
+import { notFound } from "../../lib/not-found";
 import Site from "../../layouts/Site.astro";
 import { BRAND, PRIMARY_CTA, asset } from "../../brand/brand";
 import { REGION } from "../../brand/regions";
-import { INDEX_POSTS, POST_META, getPost, hasPage, postImage } from "../../data/blog";
-import { POST_CONTENT } from "../../data/blog-content";
+import { blogWith } from "../../data/blog";
+import { postContentWith } from "../../data/blog-content";
+import { loadCms } from "../../data/cms-live";
 import { SERVICE_PAGES } from "../../data/services";
 import { Button } from "../../components/ui/Button";
 import { Posts } from "../../components/service/blocks/Posts";
@@ -16,13 +18,17 @@ import { CTA } from "../../components/site/CTA";
 import sec from "../../components/service/Section.module.css";
 import s from "../../components/blog/Article.module.css";
 
-export function getStaticPaths() {
-  return INDEX_POSTS.filter((p) => hasPage(p.slug)).map((p) => ({ params: { slug: p.slug } }));
-}
+export const prerender = false;
 
 const { slug } = Astro.params as { slug: string };
+const cms = await loadCms();
+const { indexPosts, meta, hasPage, postImage, getPost, card } = blogWith(cms);
+if (!hasPage(slug)) {
+  return notFound();
+}
+Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
 const post = getPost(slug);
-const body = POST_CONTENT[slug];
+const body = postContentWith(cms)[slug];
 // The blog page's contact copy.
 const CONTACT = {
   heading: "Put these ideas to work in your business.",
@@ -30,7 +36,7 @@ const CONTACT = {
 };
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const abs = (path: string) => new URL(`${base}${path}`, Astro.site).href;
+const abs = (path: string) => new URL(path.startsWith("/media/") ? path : `${base}${path}`, Astro.site).href;
 const pageUrl = abs(`/blog/${slug}/`);
 
 // Links into the live site point at this site's own pages where one exists; other sites open in a new tab.
@@ -53,7 +59,7 @@ const html = body.html
 const date = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(REGION.lang, { day: "numeric", month: "long", year: "numeric" });
 
 // Related reading: the same category first, then the newest posts.
-const others = INDEX_POSTS.filter((p) => p.slug !== slug && hasPage(p.slug));
+const others = indexPosts.filter((p) => p.slug !== slug && hasPage(p.slug));
 const related = [...others.filter((p) => p.category === post.category), ...others.filter((p) => p.category !== post.category)].slice(0, 3);
 
 const jsonLd = [
@@ -160,7 +166,8 @@ const jsonLd = [
     related.length > 0 && (
       <Posts
         client:visible
-        block={{ kind: "posts", id: "related", tag: "Keep reading", icon: "doc", heading: "More from the blog.", items: related.map((p) => ({ slug: p.slug, summary: POST_META[p.slug]?.excerpt ?? "" })) }}
+        block={{ kind: "posts", id: "related", tag: "Keep reading", icon: "doc", heading: "More from the blog.", items: related.map((p) => ({ slug: p.slug, summary: meta[p.slug]?.excerpt ?? "" })) }}
+        cards={Object.fromEntries(related.map((p) => [p.slug, card(p)]))}
         tone="tint"
       />
     )

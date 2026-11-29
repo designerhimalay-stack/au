@@ -2,26 +2,31 @@
 // Event pages (client designer pointers, 2026-11-20: "each event in the listing needs its own link
 // and an image"). Header (tint): status, name, what the event was about, dates and venue, the
 // event's image; then the other events, and the contact form.
+import { notFound } from "../../lib/not-found";
 import Site from "../../layouts/Site.astro";
 import { BRAND, PRIMARY_CTA, asset } from "../../brand/brand";
-import { EVENTS } from "../../data/services/layouts/company";
+import { eventsWith } from "../../data/services/layouts/company";
+import { loadCms } from "../../data/cms-live";
 import { Events, dateRange, isPast } from "../../components/service/blocks/Events";
 import { CTA } from "../../components/site/CTA";
 import sec from "../../components/service/Section.module.css";
 import s from "../../components/blog/Article.module.css";
 import e from "../../components/blog/Event.module.css";
 
-export function getStaticPaths() {
-  return EVENTS.map((ev) => ({ params: { slug: ev.slug } }));
-}
+export const prerender = false;
 
 const { slug } = Astro.params as { slug: string };
-const ev = EVENTS.find((x) => x.slug === slug)!;
+const EVENTS = eventsWith(await loadCms());
+const ev = EVENTS.find((x) => x.slug === slug);
+if (!ev) {
+  return notFound();
+}
+Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
 const past = isPast(ev);
 const others = EVENTS.filter((x) => x.slug !== slug);
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const abs = (path: string) => new URL(`${base}${path}`, Astro.site).href;
+const abs = (path: string) => new URL(path.startsWith("/media/") ? path : `${base}${path}`, Astro.site).href;
 
 const jsonLd = [
   {

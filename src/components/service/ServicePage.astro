@@ -1,0 +1,335 @@
+---
+// Service pages, one route per entry in src/data/services. Slugs match the live
+// aptacloud.com URLs.
+// Rebuilt pages (src/data/services/layouts) render every live section in the
+// live order: hero → stats strip → the page's own blocks → related → contact.
+// Banners sit inside the tone of the section before them; every other section
+// follows the home rhythm (grey → white → dark, repeating).
+// Pages not rebuilt yet still use the fixed template (extras.ts).
+import Site from "../../layouts/Site.astro";
+import { BRAND } from "../../brand/brand";
+import { REGION } from "../../brand/regions";
+import { getService, isNoindex } from "../../data/services";
+import { EMPTY_CMS, type CmsData } from "../../data/cms";
+import { blogWith } from "../../data/blog";
+import { eventsWith, paperItemsWith } from "../../data/services/layouts/company";
+import type { Block } from "../../data/services/types";
+import { TECH } from "../../data/tech";
+import { ServiceHero } from "./ServiceHero";
+import { PainPoints } from "./PainPoints";
+import { Capabilities } from "./Capabilities";
+import { Process } from "./Process";
+import { Industries } from "./Industries";
+import { WhyUs } from "./WhyUs";
+import { Faq } from "./Faq";
+import { Related } from "./Related";
+import { FeatureGrid } from "./FeatureGrid";
+import { StackGrid } from "./StackGrid";
+import { Frameworks } from "./Frameworks";
+import { Assessment } from "./Assessment";
+import { Stats } from "./blocks/Stats";
+import { Cards } from "./blocks/Cards";
+import { Banner } from "./blocks/Banner";
+import { Split } from "./blocks/Split";
+import { Rows } from "./blocks/Rows";
+import { Steps } from "./blocks/Steps";
+import { Cases } from "./blocks/Cases";
+import { Quotes } from "./blocks/Quotes";
+import { Logos } from "./blocks/Logos";
+import { Statement } from "./blocks/Statement";
+import { Tabs } from "./blocks/Tabs";
+import { Showcase } from "./blocks/Showcase";
+import { Clients } from "./blocks/Clients";
+import { Panels } from "./blocks/Panels";
+import { Suite } from "./blocks/Suite";
+import { Index } from "./blocks/Index";
+import { Hub } from "./blocks/Hub";
+import { MigrationMap } from "./blocks/Map";
+import { Pipeline } from "./blocks/Pipeline";
+import { Plans } from "./blocks/Plans";
+import { Layers } from "./blocks/Layers";
+import { Spectrum } from "./blocks/Spectrum";
+import { Phases } from "./blocks/Phases";
+import { Ledger } from "./blocks/Ledger";
+import { Focus } from "./blocks/Focus";
+import { Posts } from "./blocks/Posts";
+import { People } from "./blocks/People";
+import { Offices } from "./blocks/Offices";
+import { Events } from "./blocks/Events";
+import { Papers } from "./blocks/Papers";
+import { BlogIndex } from "./blocks/BlogIndex";
+import { homeRhythm, type Tone } from "./tone";
+import { CTA } from "../site/CTA";
+
+interface Props {
+  slug: string;
+  /** Content from the admin, read for this request (blog, events and white paper pages). */
+  cms?: CmsData;
+}
+
+const { slug, cms = EMPTY_CMS } = Astro.props;
+const { page, extras, layout, stats, category, relatedIn, siblings } = getService(slug);
+const faqs = layout?.faqs ?? page.faqs;
+const cta = { label: page.cta.label, short: page.cta.short };
+
+/* ── Tones ── */
+// Each section takes the next tone after the one before it (tint → white →
+// dark); a block may pin its tone and the cycle carries on from there.
+const live = blogWith(cms);
+const liveEvents = eventsWith(cms);
+const livePapers = paperItemsWith(cms);
+// The blog, events and white paper blocks list what the admin holds right now, not what was built in.
+const blocks: Block[] = (layout?.blocks ?? []).map((b): Block => {
+  if (b.kind === "events") {
+    const past = b.all ? liveEvents.slice(1, 1 + b.past.length) : liveEvents.slice(1);
+    return { ...b, next: liveEvents[0], past };
+  }
+  if (b.kind === "papers") return { ...b, items: [...livePapers, ...b.items] };
+  return b;
+});
+const blogCards = live.indexPosts.map(live.card);
+const CYCLE: Tone[] = ["tint", "white", "dark"];
+const after = (t: Tone) => CYCLE[(CYCLE.indexOf(t) + 1) % 3];
+// The stats band is dark (it continues the hero), so the first block starts at
+// tint. Pages without stats (blog, events, white papers) start from the hero's dark.
+const statsTone: Tone = "dark";
+const blockTones: Tone[] = [];
+let prev = statsTone;
+for (const b of blocks) {
+  if (b.kind === "banner") {
+    blockTones.push(prev);
+    continue;
+  }
+  const pinned = "tone" in b ? b.tone : undefined;
+  prev = pinned ?? after(prev);
+  blockTones.push(prev);
+}
+// The contact section is dark, so the last section before it never is.
+const relatedTone: Tone = after(prev) === "dark" ? "white" : after(prev);
+
+// Older template pages: their sections, then FAQ and related.
+const flow = [...extras.sections, "faq", ...(siblings.length ? ["related"] : [])];
+const rhythm = homeRhythm(flow.length);
+const tones: Record<string, Tone> = Object.fromEntries(flow.map((id, i) => [id, rhythm[i]]));
+const stackHeading = extras.stackHeading ?? {
+  heading: "Tools and platforms we use.",
+  lead: "Built by Microsoft-certified specialists, with the tools your team already knows.",
+};
+
+// CRO: the primary action appears in the hero, once mid-page, and in the contact
+// form. The mid-page slot goes to the pricing table if the page has one (it is
+// the decision point), otherwise to the first banner or section that offers the
+// CTA. Every other block renders without a button (later banners keep a quiet
+// "Let's talk" link). The nav pill reads "Let's talk" on every page.
+const offers = (b: Block) =>
+  b.kind === "banner" || b.kind === "plans" || b.kind === "assessment" || ((b.kind === "cards" || b.kind === "split" || b.kind === "steps") && !!b.cta);
+// Client feedback 2026-11-18 (item 18): the mid-page button waits for proof. It goes to
+// the first block that offers the CTA after the first "Typical engagement" (cases) or
+// process section. Pages with neither keep the old rule (pricing first, else the first offer).
+const proofAt = blocks.findIndex((b) => b.kind === "cases" || ("id" in b && b.id === "process"));
+const decision = blocks.findIndex((b) => b.kind === "plans" || b.kind === "assessment");
+// With no banner after it, the button sits at the foot of the process section itself.
+const afterProof = proofAt >= 0 ? blocks.findIndex((b, i) => i > proofAt && offers(b)) : -1;
+const midCta =
+  proofAt < 0
+    ? decision >= 0 ? decision : blocks.findIndex(offers)
+    : afterProof >= 0
+      ? afterProof
+      : blocks[proofAt].kind === "steps" ? proofAt : -1;
+const ctaFor = (i: number) => (i === midCta ? cta : undefined);
+// Client feedback 2026-11-18 (item 19): "Why AptaCloud" sections show their full card
+// text on phones (no "Read more"). Typical engagement stories do so in Cases itself.
+const fullText = (b: Block) =>
+  ("id" in b && (b.id === "why" || b.id === "why-us")) ||
+  ("tag" in b && (b.tag === "Why AptaCloud" || b.tag === "Why choose us" || b.tag === "Why our services")) ||
+  ("heading" in b && typeof b.heading === "string" && /^Why .*(AptaCloud|choose us|our .*services)/i.test(b.heading));
+
+// Hero's secondary link goes to the process section when the page has one.
+const howHref = !layout || blocks.some((b) => "id" in b && b.id === "process") ? "#process" : null;
+
+// Only what the related cards need (keeps the island's props small).
+const related = siblings.map((p) => ({ slug: p.slug, name: p.name, summary: p.summary, photo: p.hero.photo }));
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const pageUrl = new URL(`${base}/${page.slug}/`, Astro.site).href;
+const homeUrl = new URL(`${base}/`, Astro.site).href;
+
+// Company pages describe the organisation, not a service.
+const company = page.category === "company";
+const pageType = page.slug === "about-us" ? "AboutPage" : page.slug === "blog" ? "Blog" : "WebPage";
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: homeUrl },
+      { "@type": "ListItem", position: 2, name: category.name },
+      { "@type": "ListItem", position: 3, name: page.name, item: pageUrl },
+    ],
+  },
+  company
+    ? {
+        "@context": "https://schema.org",
+        "@type": pageType,
+        name: page.seo.title,
+        description: page.seo.description,
+        url: pageUrl,
+        publisher: { "@type": "Organization", name: BRAND.name, url: `https://${BRAND.contact.website}`, email: BRAND.contact.email },
+      }
+    : {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        name: page.name,
+        serviceType: page.name,
+        description: page.seo.description,
+        url: pageUrl,
+        areaServed: REGION.areaServed,
+        provider: {
+          "@type": "Organization",
+          name: BRAND.name,
+          url: `https://${BRAND.contact.website}`,
+          email: BRAND.contact.email,
+        },
+      },
+  ...(faqs.length
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        },
+      ]
+    : []),
+];
+---
+
+<Site
+  title={page.seo.title}
+  description={page.seo.description}
+  jsonLd={jsonLd}
+  navCta={{ label: "Let's talk", href: "#contact" }}
+  image={page.hero.photo.src}
+  noindex={isNoindex(page.slug)}
+>
+  <ServiceHero client:load page={page} category={category} howHref={howHref} ticker={!layout} />
+  {
+    layout ? (
+      <>
+        {stats.length > 0 && <Stats client:load stats={stats} ribbon={page.stack.map((id) => TECH[id].name)} />}
+        {blocks.map((b, i) => {
+          const tone = blockTones[i];
+          const el = b.kind === "cards" ? (
+            <Cards client:visible block={b} cta={ctaFor(i)} tone={tone} />
+          ) : b.kind === "banner" ? (
+            <Banner client:visible block={b} cta={ctaFor(i)} tone={tone} id={`banner-${i}`} />
+          ) : b.kind === "split" ? (
+            <Split client:visible block={b} cta={ctaFor(i)} tone={tone} />
+          ) : b.kind === "rows" ? (
+            <Rows client:visible block={b} tone={tone} />
+          ) : b.kind === "steps" ? (
+            <Steps client:visible block={b} cta={ctaFor(i)} tone={tone} />
+          ) : b.kind === "cases" ? (
+            <Cases client:visible block={b} tone={tone} />
+          ) : b.kind === "quotes" ? (
+            <Quotes client:visible block={b} tone={tone} />
+          ) : b.kind === "logos" ? (
+            <Logos client:visible block={b} tone={tone} />
+          ) : b.kind === "statement" ? (
+            <Statement client:visible block={b} tone={tone} />
+          ) : b.kind === "suite" ? (
+            <Suite client:visible block={b} tone={tone} />
+          ) : b.kind === "index" ? (
+            <Index client:visible block={b} tone={tone} />
+          ) : b.kind === "hub" ? (
+            <Hub client:visible block={b} tone={tone} />
+          ) : b.kind === "map" ? (
+            <MigrationMap client:visible block={b} tone={tone} />
+          ) : b.kind === "pipeline" ? (
+            <Pipeline client:visible block={b} tone={tone} />
+          ) : b.kind === "plans" ? (
+            <Plans client:visible block={b} cta={ctaFor(i)} tone={tone} />
+          ) : b.kind === "layers" ? (
+            <Layers client:visible block={b} tone={tone} />
+          ) : b.kind === "spectrum" ? (
+            <Spectrum client:visible block={b} tone={tone} />
+          ) : b.kind === "phases" ? (
+            <Phases client:visible block={b} tone={tone} />
+          ) : b.kind === "ledger" ? (
+            <Ledger client:visible block={b} tone={tone} />
+          ) : b.kind === "focus" ? (
+            <Focus client:visible block={b} tone={tone} />
+          ) : b.kind === "posts" ? (
+            <Posts client:visible block={b} tone={tone} />
+          ) : b.kind === "people" ? (
+            <People client:visible block={b} tone={tone} />
+          ) : b.kind === "offices" ? (
+            <Offices client:visible block={b} tone={tone} />
+          ) : b.kind === "events" ? (
+            <Events client:visible block={b} tone={tone} />
+          ) : b.kind === "papers" ? (
+            <Papers client:visible block={b} tone={tone} />
+          ) : b.kind === "blog" ? (
+            <BlogIndex client:load tone={tone} posts={blogCards} />
+          ) : b.kind === "panels" ? (
+            <Panels client:visible block={b} tone={tone} />
+          ) : b.kind === "clients" ? (
+            <Clients client:visible block={b} tone={tone} />
+          ) : b.kind === "assessment" ? (
+            <Assessment client:visible data={b} cta={ctaFor(i) && page.cta} tone={tone} />
+          ) : b.kind === "showcase" ? (
+            <Showcase client:visible block={b} tone={tone} />
+          ) : b.kind === "tabs" ? (
+            <Tabs client:visible block={b} tone={tone} />
+          ) : b.kind === "industries" ? (
+            <Industries client:visible industries={page.industries!} slug={page.slug} tone={tone} />
+          ) : (
+            <Faq client:visible faqs={faqs} name={page.name} tone={tone} />
+          );
+          return fullText(b) ? <div data-full-text style="display: contents">{el}</div> : el;
+        })}
+        {related.length > 0 && <Related client:visible category={relatedIn} siblings={related} tone={relatedTone} />}
+      </>
+    ) : (
+      <>
+        {extras.sections.map((id) =>
+          id === "pains" ? (
+            <PainPoints client:visible pains={page.pains!} tone={tones.pains} />
+          ) : id === "services" ? (
+            <Capabilities client:visible services={page.services!} models={page.category === "ai"} tone={tones.services} />
+          ) : id === "process" ? (
+            <Process client:visible process={page.process!} tone={tones.process} />
+          ) : id === "industries" ? (
+            <Industries client:visible industries={page.industries!} slug={page.slug} tone={tones.industries} />
+          ) : id === "why" ? (
+            <WhyUs client:visible why={page.why!} cta={page.cta} tone={tones.why} />
+          ) : id === "benefits" && extras.benefits ? (
+            <FeatureGrid client:visible id="benefits" variant="benefits" {...extras.benefits} tone={tones.benefits} />
+          ) : id === "useCases" && extras.useCases ? (
+            <FeatureGrid client:visible id="use-cases" variant="useCases" {...extras.useCases} tone={tones.useCases} />
+          ) : id === "stack" ? (
+            <StackGrid client:visible stack={page.stack} {...stackHeading} tone={tones.stack} />
+          ) : id === "frameworks" && extras.frameworks ? (
+            <Frameworks client:visible data={extras.frameworks} tone={tones.frameworks} />
+          ) : id === "assessment" && extras.assessment ? (
+            <Assessment client:visible data={extras.assessment} cta={page.cta} tone={tones.assessment} />
+          ) : null,
+        )}
+        <Faq client:visible faqs={faqs} name={page.name} tone={tones.faq} />
+        {related.length > 0 && <Related client:visible category={relatedIn} siblings={related} tone={tones.related} />}
+      </>
+    )
+  }
+  <CTA
+    client:idle
+    heading={page.cta.heading}
+    lead={page.cta.lead}
+    submit={page.cta.label}
+    submitShort={page.cta.short}
+    topic={`${page.name} enquiry`}
+  />
+</Site>

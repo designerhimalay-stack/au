@@ -6,7 +6,7 @@
 import { Photo } from "@/components/ui/Photo";
 import { Reveal } from "@/components/ui/Reveal";
 import { asset } from "@/brand/brand";
-import { getPost, postImage, postUrl } from "@/data/blog";
+import { getPost, postImage, postUrl, type PostCard } from "@/data/blog";
 import type { Block } from "@/data/services/types";
 import { cn } from "@/lib/utils";
 import { ArrowUpRight, Icon } from "../Icon";
@@ -21,7 +21,8 @@ type PostsBlock = Extract<Block, { kind: "posts" }>;
 
 const fmt = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
 
-export function Posts({ block, tone }: { block: PostsBlock; tone: Tone }) {
+/** `cards` carries posts the page already resolved (the admin's posts, which this bundle does not know). */
+export function Posts({ block, tone, cards }: { block: PostsBlock; tone: Tone; cards?: Record<string, PostCard> }) {
   const id = block.id ?? "articles";
   return (
     <section id={id} {...toneProps(tone)}>
@@ -29,12 +30,14 @@ export function Posts({ block, tone }: { block: PostsBlock; tone: Tone }) {
         <SectionHead variant={block.head ?? "split"} tag={block.tag} icon={<Icon id={block.icon ?? "doc"} />} heading={block.heading} lead={block.lead} />
         <div id={`${id}-rail`} className={cn(s.grid, sec.rail)}>
           {block.items.map((it, i) => {
-            const p = getPost(it.slug);
+            const p = cards?.[it.slug] ?? getPost(it.slug);
+            const href = cards?.[it.slug]?.url ?? postUrl(it.slug);
+            const image = cards?.[it.slug]?.image ?? postImage(it.slug);
             return (
               <Reveal key={it.slug} y={28} duration={0.9} delay={i * 0.07} className={s.cell}>
-                <a href={postUrl(it.slug)} className={cn(s.card, "photo-host")}>
+                <a href={href} className={cn(s.card, "photo-host")}>
                   <div className={s.thumb}>
-                    <Photo src={postImage(it.slug)} alt="" tone="color" sizes="(min-width: 1200px) 380px, 92vw" className={s.photo} />
+                    <Photo src={image} alt="" tone="color" sizes="(min-width: 1200px) 380px, 92vw" className={s.photo} />
                   </div>
                   <div className={s.body}>
                     <p className={s.meta}>

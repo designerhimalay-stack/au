@@ -108,26 +108,6 @@ export interface UserInput {
   regions: RegionId[];
 }
 
-export interface RegionStateRow {
-  region: RegionId;
-  dirty: boolean;
-  dirty_since: Date | null;
-  built_at: Date | null;
-}
-
-export type BuildStatus = "queued" | "running" | "done" | "failed";
-
-export interface BuildRow {
-  id: number;
-  regions: RegionId[];
-  status: BuildStatus;
-  requested_by: number | null;
-  created_at: Date;
-  started_at: Date | null;
-  finished_at: Date | null;
-  log: string;
-}
-
 /** Thrown when a slug is already used by another entry in one of the chosen regions. */
 export class SlugTakenError extends Error {
   regions: RegionId[];
@@ -164,8 +144,16 @@ export const getPool = (): pg.Pool => {
   return pool;
 };
 
+/* The public pages (src/data/cms-live.ts, same process) cache what they read for a few seconds. Any write here
+   bumps this counter so they re-read at once; a separate process falls back to the short cache expiry. */
+const touchContent = (): void => {
+  const g = globalThis as { __aptaContentVersion?: number };
+  g.__aptaContentVersion = (g.__aptaContentVersion ?? 0) + 1;
+};
+
 const q = async <T>(sql: string, params: unknown[] = []): Promise<T[]> => {
   const result = await getPool().query(sql, params);
+  if (/^\s*(insert|update|delete)\b/i.test(sql)) touchContent();
   return result.rows as T[];
 };
 
@@ -175,6 +163,7 @@ const tx = async <T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
     await client.query("BEGIN");
     const out = await fn(client);
     await client.query("COMMIT");
+    touchContent();
     return out;
   } catch (error) {
     await client.query("ROLLBACK");
@@ -205,12 +194,6 @@ const migrateAndSeed = async (): Promise<void> => {
   await applyMigrations(getPool());
   const users = await q<{ n: number }>("SELECT count(*)::int AS n FROM users");
   if ((users[0]?.n ?? 0) === 0) await seedAdmin();
-  /* A build that was running when the server stopped will never finish. */
-  await q(
-    `UPDATE site_builds SET status = 'failed', finished_at = now(),
-            log = log || E'\\nInterrupted: the server restarted during this build.'
-     WHERE status IN ('queued', 'running')`,
-  );
 };
 
 const seedAdmin = async (): Promise<void> => {
@@ -298,7 +281,6 @@ export const updateUser = async (id: number, input: UserInput): Promise<void> =>
     }
     await setUserRegions(client, id, input.role, input.regions);
     /* Bylines show the author's name, photo and bio. */
-    await markAuthorRegionsDirty(client, id);
   });
 };
 
@@ -323,13 +305,11 @@ export const updateOwnProfile = async (
         [id, input.email.trim().toLowerCase(), input.firstName, input.lastName, input.bio, input.imageId],
       );
     }
-    await markAuthorRegionsDirty(client, id);
   });
 };
 
 export const deleteUser = async (id: number): Promise<void> => {
   await tx(async (client) => {
-    await markAuthorRegionsDirty(client, id);
     await client.query("DELETE FROM users WHERE id = $1", [id]);
   });
 };
@@ -501,34 +481,12 @@ export const slugConflicts = async (
   return regionList(rows.map((row) => row.region));
 };
 
-const markDirty = async (client: pg.PoolClient, regions: RegionId[]): Promise<void> => {
-  if (!regions.length) return;
-  await client.query(
-    `UPDATE region_state SET dirty = true, dirty_since = COALESCE(dirty_since, now()) WHERE region = ANY($1::text[])`,
-    [regions],
-  );
-};
-
-const markAuthorRegionsDirty = async (client: pg.PoolClient, userId: number): Promise<void> => {
-  await client.query(
-    `UPDATE region_state SET dirty = true, dirty_since = COALESCE(dirty_since, now())
-     WHERE region IN (
-       SELECT er.region FROM entries e JOIN entry_regions er ON er.entry_id = e.id
-       WHERE e.author_id = $1 AND e.status = 'published'
-     )`,
-    [userId],
-  );
-};
-
-const union = (...lists: RegionId[][]): RegionId[] => cleanRegions(lists.flat());
 
 /** Creates or updates an entry and its region mapping in one transaction. */
 export const saveEntry = async (id: number | null, input: EntryInput): Promise<number> => {
   if (!input.regions.length) throw new Error("An entry needs at least one region.");
   try {
     return await tx(async (client) => {
-      let prevStatus: Status | null = null;
-      let prevRegions: RegionId[] = [];
       let entryId = id;
       const values = [
         input.slug, input.title, input.status, input.summary, input.category, input.topicId ?? null,
@@ -536,13 +494,6 @@ export const saveEntry = async (id: number | null, input: EntryInput): Promise<n
         input.seoTitle ?? "", input.seoDescription ?? "", input.seoKeywords ?? "", input.canonicalUrl ?? "",
       ];
       if (entryId) {
-        const prev = await client.query<{ status: Status; regions: string[] | null }>(
-          `SELECT e.status, (SELECT array_agg(region) FROM entry_regions WHERE entry_id = e.id) AS regions
-           FROM entries e WHERE e.id = $1 FOR UPDATE`,
-          [entryId],
-        );
-        prevStatus = prev.rows[0]?.status ?? null;
-        prevRegions = regionList(prev.rows[0]?.regions);
         await client.query(
           `UPDATE entries
            SET slug = $2, title = $3, status = $4, summary = $5, category = $6, topic_id = $7,
@@ -568,9 +519,6 @@ export const saveEntry = async (id: number | null, input: EntryInput): Promise<n
          SELECT $1, r, $2, $3 FROM unnest($4::text[]) AS r`,
         [entryId, input.kind, input.slug, input.regions],
       );
-      if (prevStatus === "published" || input.status === "published") {
-        await markDirty(client, union(prevRegions, input.regions));
-      }
       return entryId;
     });
   } catch (error) {
@@ -606,15 +554,6 @@ const actionableIds = async (
   return rows.map((row) => row.id);
 };
 
-const publishedRegionsOf = async (client: pg.PoolClient, ids: number[]): Promise<RegionId[]> => {
-  const rows = await client.query<{ region: string }>(
-    `SELECT DISTINCT er.region FROM entry_regions er JOIN entries e ON e.id = er.entry_id
-     WHERE e.id = ANY($1::int[]) AND e.status = 'published'`,
-    [ids],
-  );
-  return regionList(rows.rows.map((row) => row.region));
-};
-
 export const setEntriesTopic = async (
   kind: Kind,
   ids: number[],
@@ -625,7 +564,6 @@ export const setEntriesTopic = async (
   const ok = await actionableIds(kind, ids, allowed, false);
   if (!ok.length) return 0;
   return tx(async (client) => {
-    await markDirty(client, await publishedRegionsOf(client, ok));
     const result = await client.query(
       `UPDATE entries SET topic_id = $2, category = $3, updated_at = now() WHERE id = ANY($1::int[])`,
       [ok, topicId, category],
@@ -643,13 +581,10 @@ export const setEntriesStatus = async (
   const ok = await actionableIds(kind, ids, allowed, false);
   if (!ok.length) return 0;
   return tx(async (client) => {
-    const before = await publishedRegionsOf(client, ok);
     const result = await client.query(
       `UPDATE entries SET status = $2, updated_at = now() WHERE id = ANY($1::int[])`,
       [ok, status],
     );
-    const after = status === "published" ? await publishedRegionsOf(client, ok) : [];
-    await markDirty(client, union(before, after));
     return result.rowCount ?? 0;
   });
 };
@@ -663,7 +598,6 @@ export const deleteEntries = async (kind: Kind, ids: number[], allowed: RegionId
     [ok],
   );
   await tx(async (client) => {
-    await markDirty(client, await publishedRegionsOf(client, ok));
     await client.query("DELETE FROM entries WHERE id = ANY($1::int[])", [ok]);
   });
   for (const row of rows) {
@@ -755,14 +689,6 @@ export const updateTopic = async (id: number, name: string): Promise<void> => {
   await tx(async (client) => {
     await client.query("UPDATE topics SET name = $2, slug = $3 WHERE id = $1", [id, trimmed, slug]);
     await client.query("UPDATE entries SET category = $2 WHERE topic_id = $1", [id, trimmed]);
-    await client.query(
-      `UPDATE region_state SET dirty = true, dirty_since = COALESCE(dirty_since, now())
-       WHERE region IN (
-         SELECT er.region FROM entries e JOIN entry_regions er ON er.entry_id = e.id
-         WHERE e.topic_id = $1 AND e.status = 'published'
-       )`,
-      [id],
-    );
   });
 };
 
@@ -791,65 +717,3 @@ export const resolveTopic = async (
   if (!topic) return { error: "Pick a topic from the list." };
   return { topicId: topic.id, category: topic.name };
 };
-
-/* ── Publishing state ── */
-
-export const regionStates = async (): Promise<RegionStateRow[]> => {
-  const rows = await q<RegionStateRow>("SELECT region, dirty, dirty_since, built_at FROM region_state");
-  return REGION_IDS.map(
-    (id) => rows.find((row) => row.region === id) ?? { region: id, dirty: false, dirty_since: null, built_at: null },
-  );
-};
-
-/** A build is starting for these regions: they are clean again, unless someone edits while it runs. */
-export const markRegionsBuilding = async (regions: RegionId[]): Promise<void> => {
-  await q(
-    "UPDATE region_state SET dirty = false, dirty_since = NULL WHERE region = ANY($1::text[])",
-    [regions],
-  );
-};
-
-export const markRegionsBuilt = async (regions: RegionId[]): Promise<void> => {
-  await q("UPDATE region_state SET built_at = now() WHERE region = ANY($1::text[])", [regions]);
-};
-
-/** A failed build leaves the regions needing a publish. */
-export const markRegionsDirtyAgain = async (regions: RegionId[]): Promise<void> => {
-  await q(
-    "UPDATE region_state SET dirty = true, dirty_since = COALESCE(dirty_since, now()) WHERE region = ANY($1::text[])",
-    [regions],
-  );
-};
-
-export const insertBuild = async (regions: RegionId[], requestedBy: number | null): Promise<number> =>
-  (
-    await q<{ id: number }>(
-      "INSERT INTO site_builds (regions, status, requested_by) VALUES ($1::text[], 'queued', $2) RETURNING id",
-      [regions, requestedBy],
-    )
-  )[0].id;
-
-export const updateBuild = async (
-  id: number,
-  patch: { status: BuildStatus; log?: string; started?: boolean; finished?: boolean },
-): Promise<void> => {
-  await q(
-    `UPDATE site_builds
-     SET status = $2,
-         log = COALESCE($3, log),
-         started_at = CASE WHEN $4 THEN now() ELSE started_at END,
-         finished_at = CASE WHEN $5 THEN now() ELSE finished_at END
-     WHERE id = $1`,
-    [id, patch.status, patch.log ?? null, Boolean(patch.started), Boolean(patch.finished)],
-  );
-};
-
-export const recentBuilds = async (limit = 10): Promise<BuildRow[]> =>
-  (
-    await q<BuildRow>("SELECT * FROM site_builds ORDER BY created_at DESC, id DESC LIMIT $1", [limit])
-  ).map((row) => ({ ...row, regions: regionList(row.regions) }));
-
-export const activeBuild = async (): Promise<BuildRow | undefined> =>
-  (
-    await q<BuildRow>("SELECT * FROM site_builds WHERE status IN ('queued', 'running') ORDER BY id LIMIT 1")
-  ).map((row) => ({ ...row, regions: regionList(row.regions) }))[0];

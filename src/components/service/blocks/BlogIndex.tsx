@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { Photo } from "@/components/ui/Photo";
 import { Reveal } from "@/components/ui/Reveal";
 import { REGION } from "@/brand/regions";
-import { INDEX_POSTS as POSTS, POST_META, postImage, postUrl, type Post } from "@/data/blog";
+import type { PostCard as Post } from "@/data/blog";
 import { cn } from "@/lib/utils";
 import { ArrowUpRight } from "../Icon";
 import { toneProps, type Tone } from "../tone";
@@ -32,7 +32,7 @@ const PAGE = 10;
 const fmt = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(REGION.lang, { day: "numeric", month: "long", year: "numeric" });
 
 function Meta({ post, minutes }: { post: Post; minutes?: boolean }) {
-  const m = POST_META[post.slug]?.minutes;
+  const m = post.minutes;
   return (
     <p className={s.meta}>
       <span className={s.cat}>{post.category}</span>
@@ -48,7 +48,7 @@ function Meta({ post, minutes }: { post: Post; minutes?: boolean }) {
   );
 }
 
-export function BlogIndex({ tone }: { tone: Tone }) {
+export function BlogIndex({ tone, posts: POSTS }: { tone: Tone; posts: Post[] }) {
   const [topic, setTopic] = useState("all");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -74,14 +74,14 @@ export function BlogIndex({ tone }: { tone: Tone }) {
         {/* Latest */}
         <div className={s.latest}>
           <Reveal y={28} duration={1} className={s.leadCell}>
-            <a href={postUrl(lead.slug)} className={cn(s.lead, "photo-host")}>
+            <a href={lead.url} className={cn(s.lead, "photo-host")}>
               <div className={s.leadCover}>
-                <Photo src={postImage(lead.slug)} alt="" tone="color" priority sizes="(min-width: 1200px) 660px, (min-width: 1024px) 55vw, 92vw" className={s.photo} />
+                <Photo src={lead.image} alt="" tone="color" priority sizes="(min-width: 1200px) 660px, (min-width: 1024px) 55vw, 92vw" className={s.photo} />
               </div>
               <p className={s.kicker}>Latest article</p>
               <Meta post={lead} minutes />
               <h2 className={s.leadTitle}>{lead.title}</h2>
-              {POST_META[lead.slug]?.excerpt && <p className={s.leadExcerpt}>{POST_META[lead.slug].excerpt}</p>}
+              {lead.excerpt && <p className={s.leadExcerpt}>{lead.excerpt}</p>}
               <span className={s.read}>
                 Read the article
                 <ArrowUpRight />
@@ -93,9 +93,9 @@ export function BlogIndex({ tone }: { tone: Tone }) {
             <ul className={s.alsoList}>
               {next.map((p) => (
                 <li key={p.slug}>
-                  <a href={postUrl(p.slug)} className={cn(s.also, "photo-host")}>
+                  <a href={p.url} className={cn(s.also, "photo-host")}>
                     <div className={s.alsoThumb}>
-                      <Photo src={postImage(p.slug)} alt="" tone="color" sizes="120px" className={s.photo} />
+                      <Photo src={p.image} alt="" tone="color" sizes="120px" className={s.photo} />
                     </div>
                     <div>
                       <Meta post={p} />
@@ -154,14 +154,14 @@ export function BlogIndex({ tone }: { tone: Tone }) {
               <ul className={s.rows}>
                 {list.slice(0, shown).map((p) => (
                   <li key={p.slug}>
-                    <a href={postUrl(p.slug)} className={cn(s.row, "photo-host")}>
+                    <a href={p.url} className={cn(s.row, "photo-host")}>
                       <div className={s.rowThumb}>
-                        <Photo src={postImage(p.slug)} alt="" tone="color" sizes="(min-width: 810px) 220px, 112px" className={s.photo} />
+                        <Photo src={p.image} alt="" tone="color" sizes="(min-width: 810px) 220px, 112px" className={s.photo} />
                       </div>
                       <div className={s.rowBody}>
                         <Meta post={p} minutes />
                         <h3 className={s.rowTitle}>{p.title}</h3>
-                        {POST_META[p.slug]?.excerpt && <p className={s.rowExcerpt}>{POST_META[p.slug].excerpt}</p>}
+                        {p.excerpt && <p className={s.rowExcerpt}>{p.excerpt}</p>}
                       </div>
                     </a>
                   </li>

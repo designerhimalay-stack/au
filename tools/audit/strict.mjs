@@ -15,10 +15,13 @@ const DEEP = new Set([1440, 390]);
 
 async function slugs() {
   if (argSlugs.length) return argSlugs;
-  const xml = await (await fetch(`${origin}${base}sitemap.xml`).catch(() => null))?.text().catch(() => "");
-  const list = [...(xml || "").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  // The sitemaps are an index (sitemap_index.xml) of post, page and event sitemaps.
+  const read = async (url) => (await (await fetch(url).catch(() => null))?.text().catch(() => "")) || "";
+  const locs = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const children = locs(await read(`${origin}${base}sitemap_index.xml`));
+  const list = (await Promise.all(children.map(async (c) => locs(await read(origin + new URL(c).pathname))))).flat().map((u) => new URL(u).pathname);
   if (list.length) return list.map((p) => p.slice(base.length).replace(/\/$/, "") || "/");
-  throw new Error("no slugs: pass them or serve a sitemap.xml");
+  throw new Error("no slugs: pass them or serve a sitemap_index.xml");
 }
 
 // ── In-page checks (run in the browser) ───────────────────────────────────

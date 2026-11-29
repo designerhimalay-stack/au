@@ -2,7 +2,7 @@
 import "@/styles/cms.css";
 import { withBase } from "@/lib/paths";
 import { allowedRegions, currentScope } from "@/cms/access";
-import { displayName, regionStates, type UserRow } from "@/cms/db";
+import { displayName, type UserRow } from "@/cms/db";
 import { REGIONS, regionMeta } from "@/cms/regions";
 
 interface Props {
@@ -36,7 +36,6 @@ const returnTo = `${returnUrl.pathname}${returnUrl.search}` || withBase("/admin/
 
 const scope = currentScope(Astro.cookies, user);
 const switchable = REGIONS.filter((region) => scope.allowed.includes(region.id));
-const dirty = user.role === "admin" ? (await regionStates()).filter((row) => row.dirty) : [];
 const siteHref = scope.selected ? regionMeta(scope.selected).base + "/" : "/";
 
 const ICON = {
@@ -71,9 +70,6 @@ const ICON = {
           <label for="cms-scope-select">Working in</label>
           <input type="hidden" name="next" value={`${Astro.url.pathname}${Astro.url.search}`} />
           <select id="cms-scope-select" name="region" data-scope-select>
-            <option value="all" selected={!scope.selected}>
-              {scope.allowed.length > 1 ? "All my regions" : "My region"}
-            </option>
             {switchable.map((region) => (
               <option value={region.id} selected={scope.selected === region.id}>{region.label}</option>
             ))}
@@ -103,13 +99,6 @@ const ICON = {
             <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.topics} />
             Topics
           </a>
-          {user.role === "admin" && (
-            <a href={withBase("/admin/regions/")} aria-current={on("/admin/regions/") ? "page" : undefined}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.globe} />
-              Regions & publish
-              {dirty.length > 0 && <span class="cms-nav-dot" title="Unpublished changes">{dirty.length}</span>}
-            </a>
-          )}
           <p>Account</p>
           {user.role === "admin" && (
             <>
@@ -142,11 +131,6 @@ const ICON = {
         <header class="cms-top">
           <p class="cms-top-title">{title}</p>
           <span class="cms-top-actions">
-            {dirty.length > 0 && (
-              <a class="cms-pill warn" href={withBase("/admin/regions/")}>
-                {dirty.length} {dirty.length === 1 ? "region has" : "regions have"} unpublished changes
-              </a>
-            )}
             <a href={siteHref} target="_blank" rel="noopener noreferrer">View site</a>
           </span>
         </header>

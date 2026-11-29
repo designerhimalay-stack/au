@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from "astro/config";
+import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
@@ -65,12 +66,17 @@ export default defineConfig({
   // previews point to aptacloud.com (US at /, /au/, /in/). Keep in step with SITE_ORIGIN in src/brand/regions.ts.
   site: "https://aptacloud.com",
   base: BASES[region],
+  // Static pages, plus a small server for the pages that list the admin's content (blog, events, white
+  // papers, sitemaps): those are rendered per request from Postgres. `npm start` mounts it (tools/serve-dist.mjs).
   output: "static",
+  adapter: node({ mode: "middleware" }),
+  session: false,
   outDir: process.env.OUT_DIR || "dist",
   redirects,
   integrations: [react()],
   vite: {
-    define: { "process.env.REGION": JSON.stringify(region) },
+    define: { "process.env.REGION": JSON.stringify(region), __BUILT_AT__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
+    ssr: { external: ["pg", "pg-native"] },
     plugins: [tailwindcss(), ...(region === "us" ? [usSpelling()] : []), ...(region === "au" ? [auTerms()] : [])],
     css: { postcss: { plugins: [hoverOnly] } },
   },

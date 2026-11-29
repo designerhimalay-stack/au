@@ -17,7 +17,7 @@ export type PostContent = {
 };
 
 import { REGION } from "@/brand/regions";
-import { CMS_POSTS } from "./cms";
+import { EMPTY_CMS, type CmsData } from "./cms";
 import { toAuTerms } from "../../tools/region/au-terms.mjs";
 
 const files = import.meta.glob<PostContent>("./blog/posts/*.json", { eager: true, import: "default" });
@@ -28,13 +28,16 @@ const imported: Record<string, PostContent> = Object.fromEntries(
   Object.values(files).map((p) => [p.slug, { ...p, excerpt: au(p.excerpt), html: au(p.html), toc: p.toc.map((t) => ({ ...t, text: au(t.text) })), faqs: p.faqs.map((f) => ({ q: au(f.q), a: au(f.a) })) }]),
 );
 
-/** Posts written in the admin carry their own text, so the regional spelling pass does not apply. */
-export const POST_CONTENT: Record<string, PostContent> = {
+/** Article content for a request: the imported articles plus the admin's posts, which carry their own text
+ *  (the regional spelling pass does not apply to them). */
+export const postContentWith = (cms: CmsData): Record<string, PostContent> => ({
   ...imported,
   ...Object.fromEntries(
-    CMS_POSTS.map((p): [string, PostContent] => [
+    cms.posts.map((p): [string, PostContent] => [
       p.slug,
       { slug: p.slug, source: "", title: p.title, date: p.date, modified: p.modified, excerpt: p.excerpt, words: p.words, minutes: p.minutes, toc: p.toc, faqs: p.faqs, html: p.html },
     ]),
   ),
-};
+});
+
+export const POST_CONTENT: Record<string, PostContent> = postContentWith(EMPTY_CMS);

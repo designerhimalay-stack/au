@@ -6,7 +6,7 @@ import { sessionCookieOptions } from "@/cms/auth";
 
 export const prerender = false;
 
-/* Remembers which region the editor is working in (or "all"), then returns them to the page they were on. */
+/* Remembers which region the editor is working in , then returns them to the page they were on. */
 export const GET: APIRoute = async ({ cookies, url, redirect }) => {
   const user = await currentUser(cookies);
   if (!user) return redirect("/admin/login/");

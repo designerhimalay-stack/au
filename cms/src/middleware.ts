@@ -1,7 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { databaseUrl, ensureDb } from "@/cms/db";
 import { allowRate, clientIp } from "@/cms/rate-limit";
-import { syncOnStartup } from "@/cms/site-build";
 
 /* Security headers on every admin / API response, plus throttling for sign-in attempts
    and the external content API. */
@@ -43,11 +42,10 @@ const crossSite = (request: Request): boolean => {
 
 let booted: Promise<void> | null = null;
 
-/** Database setup and the "rebuild what this deploy is missing" check, once per process. */
+/** Database setup, once per process. */
 const boot = (): void => {
   if (booted || !databaseUrl()) return;
   booted = ensureDb()
-    .then(() => syncOnStartup())
     .catch((error) => {
       booted = null;
       console.error("Admin startup failed", error);

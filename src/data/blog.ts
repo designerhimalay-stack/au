@@ -6,7 +6,7 @@
 import { REGION, local } from "@/brand/regions";
 import { asset } from "@/brand/brand";
 import postMeta from "./blog/meta.json";
-import { CMS_POSTS, FALLBACK_POST_IMAGE } from "./cms";
+import { EMPTY_CMS, FALLBACK_POST_IMAGE, type CmsData } from "./cms";
 // The AU build's trade terms (carrier → insurer, general contractor → head contractor) also apply to imported
 // article text, which the build-time pass over source modules does not reach.
 import { toAuTerms } from "../../tools/region/au-terms.mjs";
@@ -102,42 +102,60 @@ export const UAE_POSTS: Post[] = [
   { slug: "the-future-of-erp-why-microsoft-dynamics-365-business-central-is-leading-the-way", title: "The Future of ERP: Microsoft Dynamics 365 Business Central", category: "Dynamics 365", date: "2026-05-21" },
 ];
 
-const CMS_SLUGS = new Set(CMS_POSTS.map((p) => p.slug));
-const cmsCover = new Map(CMS_POSTS.map((p) => [p.slug, p.cover]));
-
-/** The posts the blog index lists on this region's site: the admin's posts for this region plus the imported ones
- *  (an admin post replaces an imported one with the same slug). Newest first. */
-export const INDEX_POSTS: Post[] = [
-  ...CMS_POSTS.map(({ slug, title, category, date }) => ({ slug, title, category, date })),
-  ...local({ us: POSTS, in: IN_POSTS, uae: UAE_POSTS }).filter((p) => !CMS_SLUGS.has(p.slug)),
-].sort((a, b) => b.date.localeCompare(a.date));
-
 /** Excerpt and reading time per post (written by tools/blog/import.mjs). */
 type Meta = Record<string, { excerpt: string; minutes: number }>;
 const IMPORTED_META: Meta =
   REGION.id === "au"
     ? Object.fromEntries(Object.entries(postMeta as Meta).map(([k, v]) => [k, { ...v, excerpt: toAuTerms(v.excerpt) }]))
     : (postMeta as Meta);
-export const POST_META: Meta = {
-  ...IMPORTED_META,
-  ...Object.fromEntries(CMS_POSTS.map((p) => [p.slug, { excerpt: p.excerpt, minutes: p.minutes }])),
-};
 
-/** This site's own article pages (`/blog/<slug>/`) cover its index posts; anything else stays on the live blog. */
-export const hasPage = (slug: string) => INDEX_POSTS.some((p) => p.slug === slug) && slug in POST_META;
+/** A post as the blog pages show it: everything a card needs, ready to hand to a React island. */
+export type PostCard = Post & { url: string; image: string; excerpt: string; minutes: number };
 
-export const postUrl = (slug: string) =>
-  hasPage(slug)
-    ? asset(`/blog/${slug}/`)
-    : IN_POSTS.some((p) => p.slug === slug)
-      ? `https://aptacloud.com/in/blogs/${slug}/`
-      : UAE_POSTS.some((p) => p.slug === slug)
-        ? `https://aptacloud.com/uae/blogs/${slug}/`
-        : `https://aptacloud.com/blog/${slug}/`;
-export const postImage = (slug: string) =>
-  CMS_SLUGS.has(slug) ? (cmsCover.get(slug) ?? FALLBACK_POST_IMAGE) : `/images/blog/posts/${slug}.jpg`;
-export const getPost = (slug: string) => {
-  const p = INDEX_POSTS.find((x) => CMS_SLUGS.has(x.slug) && x.slug === slug) ?? POSTS.find((x) => x.slug === slug) ?? IN_POSTS.find((x) => x.slug === slug) ?? UAE_POSTS.find((x) => x.slug === slug);
-  if (!p) throw new Error(`Unknown post: ${slug}`);
-  return p;
-};
+/** The blog for this region's site: the hand-written and imported posts plus the admin's posts for this region
+ *  (an admin post replaces an imported one with the same slug). Pass the CMS data read for the request. */
+export function blogWith(cms: CmsData) {
+  const cmsSlugs = new Set(cms.posts.map((p) => p.slug));
+  const cmsCover = new Map(cms.posts.map((p) => [p.slug, p.cover]));
+
+  /** The posts the blog index lists, newest first. */
+  const indexPosts: Post[] = [
+    ...cms.posts.map(({ slug, title, category, date }) => ({ slug, title, category, date })),
+    ...local({ us: POSTS, in: IN_POSTS, uae: UAE_POSTS }).filter((p) => !cmsSlugs.has(p.slug)),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+
+  const meta: Meta = {
+    ...IMPORTED_META,
+    ...Object.fromEntries(cms.posts.map((p) => [p.slug, { excerpt: p.excerpt, minutes: p.minutes }])),
+  };
+
+  /** This site's own article pages (`/blog/<slug>/`) cover its index posts; anything else stays on the live blog. */
+  const hasPage = (slug: string) => indexPosts.some((p) => p.slug === slug) && slug in meta;
+  const postUrl = (slug: string) =>
+    hasPage(slug)
+      ? asset(`/blog/${slug}/`)
+      : IN_POSTS.some((p) => p.slug === slug)
+        ? `https://aptacloud.com/in/blogs/${slug}/`
+        : UAE_POSTS.some((p) => p.slug === slug)
+          ? `https://aptacloud.com/uae/blogs/${slug}/`
+          : `https://aptacloud.com/blog/${slug}/`;
+  const postImage = (slug: string) =>
+    cmsSlugs.has(slug) ? (cmsCover.get(slug) ?? FALLBACK_POST_IMAGE) : `/images/blog/posts/${slug}.jpg`;
+  const getPost = (slug: string) => {
+    const p = indexPosts.find((x) => cmsSlugs.has(x.slug) && x.slug === slug) ?? POSTS.find((x) => x.slug === slug) ?? IN_POSTS.find((x) => x.slug === slug) ?? UAE_POSTS.find((x) => x.slug === slug);
+    if (!p) throw new Error(`Unknown post: ${slug}`);
+    return p;
+  };
+  const card = (p: Post): PostCard => ({ ...p, url: postUrl(p.slug), image: postImage(p.slug), excerpt: meta[p.slug]?.excerpt ?? "", minutes: meta[p.slug]?.minutes ?? 0 });
+
+  return { indexPosts, meta, hasPage, postUrl, postImage, getPost, card };
+}
+
+const hand = blogWith(EMPTY_CMS);
+/** The hand-written and imported posts only (what pages that are built ahead of time can link to). */
+export const INDEX_POSTS: Post[] = hand.indexPosts;
+export const POST_META: Meta = hand.meta;
+export const hasPage = hand.hasPage;
+export const postUrl = hand.postUrl;
+export const postImage = hand.postImage;
+export const getPost = hand.getPost;

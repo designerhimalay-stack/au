@@ -25,8 +25,6 @@ const fromFile = {
   AWS_REGION: file.AWS_REGION,
   /* Optional local override when the bucket is not configured. */
   CMS_MEDIA_DIR: file.CMS_MEDIA_DIR,
-  /* "0" turns off the in-app site rebuild (the Publish button then only records what changed). */
-  CMS_REBUILD: file.CMS_REBUILD,
 };
 
 export const cmsEnv = (name: keyof typeof fromFile): string | undefined => {

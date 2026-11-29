@@ -12,8 +12,6 @@
     "build:cms": "astro build --root cms",
     "dev:cms": "astro dev --root cms --port 4322",
     "db:migrate": "node --experimental-strip-types cms/src/cms/migrate.ts",
-    "cms:pull": "node tools/cms/pull.mjs",
-    "cms:rebuild": "node tools/cms/rebuild.mjs",
     "lint:cms": "astro sync --root cms && tsc --noEmit -p cms"
   },
   "dependencies": {

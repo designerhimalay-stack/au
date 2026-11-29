@@ -7,12 +7,12 @@ difference: AptaCloud is multi-region, so **every entry, editor and API key is m
 
 ```
 cms/                       Astro server app (own astro.config.mjs / tsconfig)
-  src/cms/                 db, regions, access rules, content API, site-build runner, SQL migrations
+  src/cms/                 db, regions, access rules, content API, SQL migrations
   src/pages/admin/         the screens
   src/pages/api/v1/        the content API
-tools/cms/pull.mjs         Postgres -> src/data/cms/<region>.json + public/images|files/cms
-tools/cms/rebuild.mjs      pull + build + swap the given regions into dist/ while the server runs
-tools/serve-dist.mjs       serves dist/ and mounts the admin (/admin, /api/v1, /media)
+src/data/cms-live.ts       the public sites read published content from Postgres, per request
+tools/serve-dist.mjs       serves dist/, each region's per-request pages (dist-server/<region>) and the admin
+                           (/admin, /api/v1, /media)
 ```
 
 ## How regions work
@@ -20,24 +20,45 @@ tools/serve-dist.mjs       serves dist/ and mounts the admin (/admin, /api/v1, /
 - An entry belongs to **one or more regions** (`entry_regions`). The same page name (slug) can exist in
   different regions, but not twice in one.
 - A **contributor** only sees and edits entries mapped to their regions (`user_regions`); an **admin**
-  sees everything and manages users, API keys and publishing.
+  sees everything and manages users and API keys.
 - An **API key** can be limited to some regions (`api_key_regions`); with none ticked it can use all.
-- The sidebar's *Working in* switch narrows lists and the dashboard to one region.
+- The sidebar's *Working in* switch picks one country and applies it everywhere: lists, the dashboard and the default country on new entries. Each entry belongs to one country, chosen from a drop-down on the edit screen.
 - If an entry is also in regions an editor cannot reach, they can still edit it, but those regions stay
   as they are and they cannot delete it.
 
-## Publishing
+## Going live
 
-The public sites are static, so saving only stores the change and marks the affected regions as
-*unpublished*. **Regions & publish** (admin only) rebuilds just those regions: `tools/cms/rebuild.mjs`
-pulls the published entries for the region, runs the normal region build (`REGION`, `OUT_DIR`, image
-optimiser) and swaps the result into `dist/` (US at `/`, others in `/au`, `/in`, `/uae`). Builds run one at
-a time and their logs are kept. Set `CMS_REBUILD=0` to disable the button and run `npm run cms:rebuild`
-(optionally with region names) yourself.
+There is no publish step and no rebuild. Setting an entry's status to *Published* puts it on its country
+site straight away; *Draft* and *Deactivated* take it off. Each country site (`dist/`, built once per
+deploy) keeps its static pages, and these pages are rendered per request from Postgres
+(`src/data/cms-live.ts`, cached for about 20 seconds, and refreshed at once after any admin save):
 
-Draft and deactivated entries never reach the site. Admin entries for a region are merged with the
-hand-written content: they replace an item with the same slug and are otherwise added (blog index and
-article pages, events listing and event pages, white papers list, sitemap).
+- the blog list and every article (`/blog/`, `/blog/<slug>/`)
+- the events list and every event (`/events/`, `/events/<slug>/`) and the events teaser on About
+- the white papers list (`/whitepaper/`)
+- the sitemaps (below)
+
+Admin entries for a region are merged with the hand-written and imported content: they replace an item
+with the same slug and are otherwise added. Uploaded images and files are served from `/media/<id>`.
+Pages that do not list this content (services, industries, home, ...) are untouched. The "More from the
+blog" teasers on service pages show the hand-written posts only.
+
+Without `DATABASE_URL` (or if the database is unreachable) every one of those pages still works and shows
+just the hand-written content.
+
+## Sitemaps
+
+Rendered per request for each region, shaped like the live sites' Yoast sitemaps:
+
+| Region | Index | Children |
+|---|---|---|
+| US | `/sitemap_index.xml` | `/post-sitemap.xml`, `/page-sitemap.xml`, `/event_listing-sitemap.xml` |
+| AU | `/au/sitemap_index.xml` | `/au/post-sitemap.xml`, ... |
+| IN | `/in/sitemap_index.xml` | `/in/post-sitemap.xml`, ... |
+| UAE | `/uae/sitemap_index.xml` | `/uae/post-sitemap.xml`, ... |
+
+`/sitemap.xml` (and `/au/sitemap.xml`, ...) redirect to the index, as on the live sites. New posts and events
+appear in the sitemap as soon as they are published. `robots.txt` at the root lists all four indexes.
 
 ## Running it
 
@@ -47,14 +68,14 @@ npm install
 npm run db:migrate              # also runs automatically on start
 npm run dev:cms                 # admin on http://localhost:4322/admin
 # production-like:
-npm run build:all               # static sites (+ the admin build when DATABASE_URL is set)
+npm run build:all               # the four region sites + their per-request servers
 npm start                       # serves the sites and /admin
 ```
 
 On Railway: add a Postgres service and set `DATABASE_URL` on the web service (plus the Bucket variables for
-uploads). `railway.json` is unchanged: `npm run build:all` pulls the CMS content if the database is
-reachable at build time and builds the admin; otherwise the server rebuilds the missing regions on its
-first start. The first admin is created from `CMS_ADMIN_EMAIL` / `CMS_ADMIN_PASSWORD`.
+uploads). `railway.json` is unchanged: `npm run build:all` does not need the database (content is read when
+a page is requested), and the server creates the tables on its first start. The first admin is created from
+`CMS_ADMIN_EMAIL` / `CMS_ADMIN_PASSWORD`.
 
 ## Content API
 

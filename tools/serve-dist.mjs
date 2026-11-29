@@ -1,5 +1,7 @@
-// Dependency-free static server for dist/ (used by `npm start`, e.g. on Railway).
-// Serves folder indexes, and the closest region's 404.html for unknown paths.
+// Server for dist/ (used by `npm start`, e.g. on Railway). Static files and folder indexes come from dist/.
+// Anything dist/ does not hold goes to that region's server build (dist-server/<region>), which renders the
+// pages that list the admin's content on request: blog, events, white papers, About and the sitemaps.
+// What neither knows gets the closest region's 404.html.
 // With DATABASE_URL set and the admin built (`astro build --root cms`), the admin app is
 // mounted too: /admin, /api/v1 and /media go to it, everything else stays static.
 import { createServer, request as httpRequest } from "node:http";
@@ -34,6 +36,18 @@ if (process.env.DATABASE_URL && existsSync(CMS_ENTRY)) {
   console.log("Admin built but DATABASE_URL is not set: /admin is off.");
 }
 
+// One server build per region (/au, /in, /uae; everything else is the US site at /), loaded on first use.
+const SERVER = join(process.cwd(), "dist-server");
+const sites = new Map();
+const siteFor = async (dir) => {
+  const region = /^\/(au|in|uae)(\/|$)/.exec(dir)?.[1] ?? "us";
+  if (!sites.has(region)) {
+    const entry = join(SERVER, region, "entry.mjs");
+    sites.set(region, existsSync(entry) ? import(pathToFileURL(entry).href).catch((error) => (console.error(`Could not load the ${region} server:`, error), null)) : Promise.resolve(null));
+  }
+  return sites.get(region);
+};
+
 function resolve(urlPath) {
   const clean = normalize(decodeURIComponent(urlPath.split("?")[0])).replace(/^([/\\]\.\.)+/, "");
   const abs = join(ROOT, clean);
@@ -44,7 +58,7 @@ function resolve(urlPath) {
   return null;
 }
 
-createServer((req, res) => {
+createServer(async (req, res) => {
   const path = req.url || "/";
   const dir = path.split("?")[0];
   if (cms && CMS_ROUTE.test(dir)) {
@@ -65,20 +79,26 @@ createServer((req, res) => {
     return;
   }
   let file = resolve(path);
-  let status = 200;
-  if (!file) {
-    status = 404;
+  const notFound = () => {
     const region = /^\/(au|in|uae)(\/|$)/.exec(dir)?.[1];
-    file = [region && join(ROOT, region, "404.html"), join(ROOT, "404.html")].find((p) => p && isFile(p)) ?? null;
+    const page = [region && join(ROOT, region, "404.html"), join(ROOT, "404.html")].find((p) => p && isFile(p)) ?? null;
+    if (!page) return void res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
+    res.writeHead(404, { "Content-Type": TYPES[".html"], "Cache-Control": "no-cache" });
+    if (req.method === "HEAD") return void res.end();
+    createReadStream(page).pipe(res);
+  };
+  if (!file) {
+    const site = await siteFor(dir);
+    if (!site) return notFound();
+    return site.handler(req, res, notFound);
   }
-  if (!file) return void res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
   const type = TYPES[extname(file).toLowerCase()] || "application/octet-stream";
   const cache = /[\\/]_astro[\\/]|[\\/]_opt[\\/]/.test(file) ? "public, max-age=31536000, immutable" : "public, max-age=300";
-  res.writeHead(status, { "Content-Type": type, "Cache-Control": status === 200 ? cache : "no-cache" });
+  res.writeHead(200, { "Content-Type": type, "Cache-Control": cache });
   if (req.method === "HEAD") return void res.end();
   createReadStream(file).pipe(res);
 }).listen(PORT, "0.0.0.0", () => {
   console.log(`Serving dist/ on :${PORT}`);
-  // The admin starts its database setup and startup sync on its first request; make that request now.
+  // The admin starts its database setup on its first request; make that request now.
   if (cms) httpRequest({ host: "127.0.0.1", port: PORT, path: "/admin/login/", headers: { "x-cms-warmup": "1" } }, (r) => r.resume()).on("error", () => {}).end();
 });

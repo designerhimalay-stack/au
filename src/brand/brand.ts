@@ -66,6 +66,8 @@ export function asset(path: string): string {
   if (/^(?:[a-z]+:)?\/\//i.test(path) || path.startsWith("mailto:") || path.startsWith("tel:") || path.startsWith("#") || path.startsWith("data:")) {
     return path;
   }
+  // Files from the admin (covers, article images, white paper downloads) are served from the site root.
+  if (path.startsWith("/media/")) return path;
   const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
   const clean = path.startsWith("/") ? path : `/${path}`;
   return `${base}${clean}`;

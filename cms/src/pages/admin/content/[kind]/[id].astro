@@ -3,7 +3,7 @@ export const prerender = false;
 
 import Shell from "@/layouts/Shell.astro";
 import { withBase } from "@/lib/paths";
-import { allowedRegions, canSeeEntry, currentScope, defaultRegions, mergeRegions } from "@/cms/access";
+import { allowedRegions, canSeeEntry, currentScope, defaultRegions } from "@/cms/access";
 import {
   displayName,
   entryById,
@@ -17,7 +17,7 @@ import {
   type EntryInput,
   type Kind,
 } from "@/cms/db";
-import { cleanRegions, publicPath, REGIONS, regionLabel, regionMeta } from "@/cms/regions";
+import { cleanRegions, publicPath, REGIONS, regionLabel, regionMeta, type RegionId } from "@/cms/regions";
 import { currentUser } from "@/cms/session";
 import {
   cleanText,
@@ -74,6 +74,11 @@ let newTopic = "";
 let authorId = existing?.author_id ? String(existing.author_id) : "";
 let published = day(existing?.published_at);
 let regions = existing ? existing.regions : defaultRegions(scope);
+/* One country per entry in the form. An entry that API clients put on several sites shows the region being
+   worked in (else the first one the person can reach); saving moves only that one. */
+const shownRegion = (list: RegionId[]): RegionId | "" =>
+  (scope.selected && list.includes(scope.selected) ? scope.selected : list.find((r) => reach.includes(r))) ?? "";
+const regionFrom = existing ? shownRegion(existing.regions) : "";
 let bodyHtml = text(existing?.body ?? {}, "html");
 let introHtml =
   text(existing?.body ?? {}, "introHtml") ||
@@ -124,7 +129,11 @@ if (Astro.request.method === "POST") {
     newTopic = String(form.get("new_topic") ?? "").trim();
     authorId = String(form.get("author_id") ?? "");
     published = String(form.get("published") ?? "");
-    regions = mergeRegions(existing?.regions ?? [], cleanRegions(form.getAll("regions")), reach);
+    {
+      const picked = cleanRegions([String(form.get("entry_region") ?? "")]).filter((r) => reach.includes(r));
+      const from = cleanRegions([String(form.get("region_from") ?? "")]).filter((r) => (existing?.regions ?? []).includes(r));
+      regions = cleanRegions([...(existing?.regions ?? []).filter((r) => !from.includes(r) && !picked.includes(r)), ...picked]);
+    }
     bodyHtml = String(form.get("body") ?? "");
     introHtml = String(form.get("intro") ?? "");
     highlights = String(form.get("highlights") ?? "");
@@ -172,7 +181,7 @@ if (Astro.request.method === "POST") {
       }
     }
 
-    if (!error && !regions.length) error = "Choose at least one region to publish this to.";
+    if (!error && !regions.length) error = "Choose the country this belongs to.";
     if (!error && canonicalUrl && !/^https?:\/\//i.test(canonicalUrl)) error = "Canonical address should start with https://.";
     if (!error && !title) error = "Add a title.";
     if (!error && !slug) error = "Add a page name.";
@@ -406,32 +415,23 @@ const lockedRegions = regions.filter((region) => !reach.includes(region));
         <div class="rail-body">
           <section class="panel">
             <h2>Publish</h2>
-            <fieldset class="region-picks">
-              <legend>Show on these sites</legend>
-              {REGIONS.map((region) => {
-                const locked = !reach.includes(region.id);
-                return (
-                  <label class:list={["region-pick", { locked }]}>
-                    <input
-                      type="checkbox"
-                      name="regions"
-                      value={region.id}
-                      checked={regions.includes(region.id)}
-                      disabled={locked}
-                    />
-                    <span>
-                      <b>{region.label}</b>
-                      <small>{region.base || "/"}</small>
-                    </span>
-                  </label>
-                );
-              })}
+            <label>
+              Country site
+              <select name="entry_region" required>
+                {!shownRegion(regions) && <option value="" selected>Choose a country…</option>}
+                {REGIONS.filter((region) => reach.includes(region.id)).map((region) => (
+                  <option value={region.id} selected={shownRegion(regions) === region.id}>
+                    {region.label} ({region.base || "/"})
+                  </option>
+                ))}
+              </select>
+              <input type="hidden" name="region_from" value={regionFrom} />
               <span class="hint">
-                {lockedRegions.length
-                  ? `Also live on ${lockedRegions.map(regionLabel).join(", ")} (managed by someone else).`
-                  : "Pick every country site this should appear on. The same page name can be used again for a different region."}
+                {lockedRegions.length || regions.length > 1
+                  ? `Also live on ${regions.filter((r) => r !== shownRegion(regions)).map(regionLabel).join(", ")}. Saving only changes ${shownRegion(regions) ? regionLabel(shownRegion(regions) as RegionId) : "the chosen country"}.`
+                  : "The country site this appears on. The same page name can be used again for another country."}
               </span>
-            </fieldset>
+            </label>
             <label>
               Status
               <select name="status">

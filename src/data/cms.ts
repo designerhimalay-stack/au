@@ -1,7 +1,6 @@
-// Content from the admin (cms/), pulled into src/data/cms/<region>.json by tools/cms/pull.mjs.
-// A region's site only ever sees the content mapped to that region. With no file (no database,
-// or nothing published yet) every list is empty and the site is exactly the hand-written one.
-import { REGION } from "@/brand/regions";
+// Content from the admin (cms/), read from Postgres on every request by src/data/cms-live.ts
+// (cached for a few seconds), so adding or editing a post, event or white paper never needs a rebuild.
+// Without a database every list is empty and the site is exactly the hand-written one.
 
 export type CmsPost = {
   slug: string;
@@ -43,14 +42,9 @@ export type CmsPaper = {
   href: string | null;
 };
 
-type CmsData = { posts: CmsPost[]; events: CmsEvent[]; papers: CmsPaper[] };
+export type CmsData = { posts: CmsPost[]; events: CmsEvent[]; papers: CmsPaper[] };
 
-const files = import.meta.glob<CmsData>("./cms/*.json", { eager: true, import: "default" });
-const data: CmsData = files[`./cms/${REGION.id}.json`] ?? { posts: [], events: [], papers: [] };
-
-export const CMS_POSTS: CmsPost[] = data.posts ?? [];
-export const CMS_EVENTS: CmsEvent[] = data.events ?? [];
-export const CMS_PAPERS: CmsPaper[] = data.papers ?? [];
+export const EMPTY_CMS: CmsData = { posts: [], events: [], papers: [] };
 
 /** Stand-ins when an editor has not uploaded an image. */
 export const FALLBACK_POST_IMAGE = "/og-image.jpg";
