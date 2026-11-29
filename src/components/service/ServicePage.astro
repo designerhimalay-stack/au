@@ -84,7 +84,11 @@ const blocks: Block[] = (layout?.blocks ?? []).map((b): Block => {
     const past = b.all ? liveEvents.slice(1, 1 + b.past.length) : liveEvents.slice(1);
     return { ...b, next: liveEvents[0], past };
   }
-  if (b.kind === "papers") return { ...b, items: [...livePapers, ...b.items] };
+  if (b.kind === "papers") {
+    // A paper imported into the admin replaces the hand-written one with the same title.
+    const own = new Set(livePapers.map((p) => p.title.toLowerCase()));
+    return { ...b, items: [...livePapers, ...b.items.filter((i) => !own.has(i.title.toLowerCase()))] };
+  }
   return b;
 });
 const blogCards = live.indexPosts.map(live.card);

@@ -1,12 +1,16 @@
-// Imports the blog posts of the live WordPress sites (aptacloud.com, /in and /uae) into the admin database,
-// each into its own region. Read-only on the WordPress side (public REST API, no login).
+// Imports content into the admin database: the blog posts of the live WordPress sites (aptacloud.com, /in and
+// /uae), each into its own region, plus the events and white paper that are hand-written in this repo
+// (src/data/services/layouts/company.ts) so they can be managed in the admin. Read-only on the WordPress side
+// (public REST API, no login).
 //
 //   node tools/cms/import-wp.mjs                         dry run: fetch, convert and report; writes nothing
 //   node tools/cms/import-wp.mjs --apply                 write to the database (and the bucket)
 //
 // Options
-//   --region us|in|uae      only these regions (repeat or comma-separate); default: all three. AU has no live
-//                           site, so it starts empty.
+//   --kind blog,event,whitepaper  what to import (default: all three)
+//   --region us|au|in|uae   only these regions (repeat or comma-separate). Default: blogs go to us, in and uae
+//                           (AU has no live site, so its blog starts empty); events and the white paper go to all
+//                           four, because every region's site shows them today.
 //   --existing skip|update  what to do with a post whose slug is already in that region: leave it (default) or
 //                           replace it with the imported version
 //   --limit N               first N posts per region (to try it out)
@@ -56,8 +60,13 @@ const LIMIT = Number(option("limit", "0")) || 0;
 const STATUS = option("status", "published");
 const CACHE = join(ROOT, option("cache", ".cache/wp-import"));
 const REFRESH = flag("refresh");
-const regions = optionList("region").length ? optionList("region") : Object.keys(SOURCES);
-for (const r of regions) if (!SOURCES[r]) throw new Error(`Unknown region "${r}". The live sites are: ${Object.keys(SOURCES).join(", ")}.`);
+const ALL_REGIONS = ["us", "au", "in", "uae"];
+const KINDS = new Set(optionList("kind").length ? optionList("kind") : ["blog", "event", "whitepaper"]);
+for (const k of KINDS) if (!["blog", "event", "whitepaper"].includes(k)) throw new Error(`Unknown kind "${k}". Use blog, event or whitepaper.`);
+const picked = optionList("region");
+for (const r of picked) if (!ALL_REGIONS.includes(r)) throw new Error(`Unknown region "${r}". Use ${ALL_REGIONS.join(", ")}.`);
+const regions = (picked.length ? picked : Object.keys(SOURCES)).filter((r) => SOURCES[r]);
+const staticRegions = picked.length ? picked : ALL_REGIONS;
 if (!["skip", "update"].includes(EXISTING)) throw new Error('--existing must be "skip" or "update".');
 if (!["published", "draft"].includes(STATUS)) throw new Error('--status must be "published" or "draft".');
 mkdirSync(CACHE, { recursive: true });
@@ -350,7 +359,8 @@ async function prepare(region, post, curated, warnings) {
 
 async function write(region, p, existingId, warnings) {
   const label = `${region}/${p.slug}`;
-  const html = await attachImages(p.html, p.images, p.loadImage, warnings, label);
+  const kind = p.kind ?? "blog";
+  const html = p.html === undefined ? "" : await attachImages(p.html, p.images, p.loadImage, warnings, label);
   let coverId = null;
   if (p.cover) {
     const bytes = await p.cover.bytes();
@@ -362,15 +372,17 @@ async function write(region, p, existingId, warnings) {
       }
     } else warnings.push(`${label}: cover ${p.cover.source} could not be downloaded`);
   }
-  const topic = p.category ? await topicId(p.category) : null;
-  const authorId = authors.get(p.authorName.toLowerCase()) ?? null;
-  const body = {
-    html,
-    coverAlt: p.cover?.alt ?? p.title,
-    authorName: authorId ? "" : p.authorName || "AptaCloud",
-    importedFrom: p.importedFrom,
-    wpId: p.wpId,
-  };
+  const topic = kind === "blog" && p.category ? await topicId(p.category) : null;
+  const authorId = kind === "blog" ? authors.get(p.authorName.toLowerCase()) ?? null : null;
+  const body = p.body
+    ? { ...p.body, coverAlt: p.cover?.alt ?? p.title }
+    : {
+        html,
+        coverAlt: p.cover?.alt ?? p.title,
+        authorName: authorId ? "" : p.authorName || "AptaCloud",
+        importedFrom: p.importedFrom,
+        wpId: p.wpId,
+      };
   const values = [p.slug, p.title, STATUS, p.summary, p.category, topic, authorId, coverId, JSON.stringify(body), p.published_at, p.updated_at, p.seo_title, p.seo_description];
   const client = await pool.connect();
   try {
@@ -388,10 +400,10 @@ async function write(region, p, existingId, warnings) {
     } else {
       const { rows } = await client.query(
         `INSERT INTO entries (kind, slug, title, status, summary, category, topic_id, author_id, cover_id, body, published_at, updated_at, seo_title, seo_description)
-         VALUES ('blog', $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13) RETURNING id`,
-        values,
+         VALUES ($14, $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13) RETURNING id`,
+        [...values, kind],
       );
-      await client.query("INSERT INTO entry_regions (entry_id, region, kind, slug) VALUES ($1, $2, 'blog', $3)", [rows[0].id, region, p.slug]);
+      await client.query("INSERT INTO entry_regions (entry_id, region, kind, slug) VALUES ($1, $2, $4, $3)", [rows[0].id, region, p.slug, kind]);
       await client.query("COMMIT");
     }
   } catch (error) {
@@ -437,46 +449,181 @@ await loadAuthors();
 const report = { mode: APPLY ? "apply" : "dry-run", regions: {}, redirects: [] };
 const warnings = [];
 
-for (const region of regions) {
-  log(`\n=== ${region} (${SOURCES[region].origin}) ===`);
-  const posts = (await fetchAll(region)).slice(0, LIMIT || undefined);
-  const curated = curatedFor(region);
-  const taken = new Map();
-  if (pool) {
-    const { rows } = await pool.query("SELECT er.slug, er.entry_id FROM entry_regions er WHERE er.region = $1 AND er.kind = 'blog'", [region]);
-    for (const r of rows) taken.set(r.slug, r.entry_id);
-  }
-  const counts = { live: posts.length, curated: 0, converted: 0, created: 0, updated: 0, skipped: 0, failed: 0, images: 0, noCover: 0 };
-  const seen = new Set();
-  for (const post of posts) {
-    if (!post.slug || post.slug === "hello-world" || seen.has(post.slug)) continue;
-    seen.add(post.slug);
-    const existingId = taken.get(post.slug) ?? null;
-    if (existingId && EXISTING === "skip") {
-      counts.skipped++;
-      continue;
+if (KINDS.has("blog")) {
+  for (const region of regions) {
+    log(`\n=== ${region} (${SOURCES[region].origin}) ===`);
+    const posts = (await fetchAll(region)).slice(0, LIMIT || undefined);
+    const curated = curatedFor(region);
+    const taken = new Map();
+    if (pool) {
+      const { rows } = await pool.query("SELECT er.slug, er.entry_id FROM entry_regions er WHERE er.region = $1 AND er.kind = 'blog'", [region]);
+      for (const r of rows) taken.set(r.slug, r.entry_id);
     }
-    try {
-      const p = await prepare(region, post, curated.get(post.slug), warnings);
-      counts[p.mode === "curated" ? "curated" : "converted"]++;
-      counts.images += p.images.length;
-      if (!p.cover) counts.noCover++;
-      if (p.category) await topicId(p.category);
-      if (APPLY) await write(region, p, existingId, warnings);
-      counts[existingId ? "updated" : "created"]++;
-      const path = new URL(post.link).pathname;
-      const next = `${SOURCES[region].base}/blog/${post.slug}/`;
-      if (path !== next) report.redirects.push([path, next]);
-      if (APPLY) log(`  ${existingId ? "updated" : "created"} ${post.slug} (${p.mode})`);
-    } catch (error) {
-      counts.failed++;
-      warnings.push(`${region}/${post.slug}: ${error.message}`);
+    const counts = { live: posts.length, curated: 0, converted: 0, created: 0, updated: 0, skipped: 0, failed: 0, images: 0, noCover: 0 };
+    const seen = new Set();
+    for (const post of posts) {
+      if (!post.slug || post.slug === "hello-world" || seen.has(post.slug)) continue;
+      seen.add(post.slug);
+      const existingId = taken.get(post.slug) ?? null;
+      if (existingId && EXISTING === "skip") {
+        counts.skipped++;
+        continue;
+      }
+      try {
+        const p = await prepare(region, post, curated.get(post.slug), warnings);
+        counts[p.mode === "curated" ? "curated" : "converted"]++;
+        counts.images += p.images.length;
+        if (!p.cover) counts.noCover++;
+        if (p.category) await topicId(p.category);
+        if (APPLY) await write(region, p, existingId, warnings);
+        counts[existingId ? "updated" : "created"]++;
+        const path = new URL(post.link).pathname;
+        const next = `${SOURCES[region].base}/blog/${post.slug}/`;
+        if (path !== next) report.redirects.push([path, next]);
+        if (APPLY) log(`  ${existingId ? "updated" : "created"} ${post.slug} (${p.mode})`);
+      } catch (error) {
+        counts.failed++;
+        warnings.push(`${region}/${post.slug}: ${error.message}`);
+      }
+    }
+    report.regions[region] = counts;
+    log(`  live posts: ${counts.live}   curated (from the repo): ${counts.curated}   converted from live HTML: ${counts.converted}`);
+    log(`  ${APPLY ? "created" : "would create"}: ${counts.created}   ${APPLY ? "updated" : "would update"}: ${counts.updated}   skipped (already there): ${counts.skipped}   failed: ${counts.failed}`);
+    log(`  images in articles: ${counts.images}   posts without a cover: ${counts.noCover}`);
+  }
+}
+
+/* ── Events and the white paper, from this repo ── */
+
+const COMPANY = readFileSync(join(ROOT, "src/data/services/layouts/company.ts"), "utf8");
+const jsonString = (s) => JSON.parse(`"${s}"`);
+
+function staticEvents() {
+  const start = COMPANY.indexOf("const STATIC_EVENTS: CompanyEvent[] = [");
+  const block = COMPANY.slice(start, COMPANY.indexOf("\n];", start));
+  const field = (chunk, name) => {
+    const m = chunk.match(new RegExp(`\\b${name}: "((?:[^"\\\\]|\\\\.)*)"`));
+    return m ? jsonString(m[1]) : "";
+  };
+  const events = block.split(/\n  \{\n/).slice(1).map((chunk) => ({
+    slug: field(chunk, "slug"),
+    name: field(chunk, "name"),
+    start: field(chunk, "start"),
+    end: field(chunk, "end"),
+    venue: field(chunk, "venue"),
+    city: field(chunk, "city"),
+    text: field(chunk, "text"),
+    register: field(chunk, "register"),
+    alt: field(chunk, "alt"),
+  }));
+  const expected = (block.match(/^ {4}slug: /gm) ?? []).length;
+  if (!events.length || events.length !== expected || events.some((e) => !e.slug || !e.name || !e.start)) {
+    throw new Error("Could not read the hand-written events from company.ts; its layout changed.");
+  }
+  return events;
+}
+
+function staticPaper() {
+  const at = COMPANY.indexOf('kind: "papers",');
+  const chunk = COMPANY.slice(at, COMPANY.indexOf("kind: \"posts\"", at));
+  const field = (name) => {
+    const m = chunk.match(new RegExp(`\\b${name}: "((?:[^"\\\\]|\\\\.)*)"`));
+    return m ? jsonString(m[1]) : "";
+  };
+  const points = [...(chunk.match(/points: \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => jsonString(m[1]));
+  const cover = chunk.match(/cover: \{ src: `\$\{C\}([^`]+)`/)?.[1];
+  const href = field("href");
+  const paper = { title: field("title"), topic: field("topic"), summary: field("summary"), points, alt: field("alt"), cover: cover ? `/images/photos/company${cover}` : "", slug: slugify(href.split("/").filter(Boolean).pop() ?? field("title")) };
+  if (!paper.title || !paper.summary || !paper.points.length) throw new Error("Could not read the hand-written white paper from company.ts; its layout changed.");
+  return paper;
+}
+
+const coverFrom = (path, alt) => ({ source: path, bytes: () => readLocal(join(ROOT, "public", path)), alt });
+
+function eventEntry(region, e) {
+  const spell = region === "us" ? toUS : (s) => s;
+  const text = spell(e.text);
+  return {
+    kind: "event",
+    slug: e.slug,
+    title: spell(e.name),
+    category: "",
+    summary: text,
+    published_at: `${e.start}T12:00:00Z`,
+    updated_at: `${e.end || e.start}T12:00:00Z`,
+    seo_title: "",
+    seo_description: "",
+    cover: coverFrom(`/images/photos/company/events/${e.slug}.jpg`, e.alt || e.name),
+    body: {
+      tagline: "",
+      description: `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`,
+      start: e.start,
+      end: e.end || e.start,
+      dates: [e.start, e.end].filter(Boolean).join(" – "),
+      place: spell(e.venue),
+      city: spell(e.city),
+      register: e.register,
+    },
+  };
+}
+
+function paperEntry(region, pp) {
+  const spell = region === "us" ? toUS : (s) => s;
+  return {
+    kind: "whitepaper",
+    slug: pp.slug,
+    title: spell(pp.title),
+    category: spell(pp.topic),
+    summary: spell(pp.summary),
+    published_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    seo_title: "",
+    seo_description: "",
+    cover: pp.cover ? coverFrom(pp.cover, pp.alt || `Cover of ${pp.title}`) : null,
+    body: {
+      introHtml: "",
+      intro: [spell(pp.summary)],
+      highlightsTitle: "Key highlights",
+      highlights: pp.points.map((t) => ({ title: spell(t), body: "" })),
+    },
+  };
+}
+
+const staticJobs = [];
+if (KINDS.has("event")) for (const e of staticEvents().slice(0, LIMIT || undefined)) staticJobs.push((r) => eventEntry(r, e));
+if (KINDS.has("whitepaper")) {
+  const pp = staticPaper();
+  staticJobs.push((r) => paperEntry(r, pp));
+}
+
+if (staticJobs.length) {
+  const counts = {};
+  for (const region of staticRegions) {
+    for (const make of staticJobs) {
+      const entry = make(region);
+      const c = (counts[`${region} ${entry.kind}`] ??= { created: 0, updated: 0, skipped: 0, failed: 0 });
+      const existing = pool
+        ? (await pool.query("SELECT entry_id FROM entry_regions WHERE region = $1 AND kind = $2 AND slug = $3", [region, entry.kind, entry.slug])).rows[0]?.entry_id ?? null
+        : null;
+      if (existing && EXISTING === "skip") {
+        c.skipped++;
+        continue;
+      }
+      try {
+        if (APPLY) await write(region, entry, existing, warnings);
+        c[existing ? "updated" : "created"]++;
+        if (APPLY) log(`  ${existing ? "updated" : "created"} ${region} ${entry.kind}: ${entry.slug}`);
+      } catch (error) {
+        c.failed++;
+        warnings.push(`${region}/${entry.kind}/${entry.slug}: ${error.message}`);
+      }
     }
   }
-  report.regions[region] = counts;
-  log(`  live posts: ${counts.live}   curated (from the repo): ${counts.curated}   converted from live HTML: ${counts.converted}`);
-  log(`  ${APPLY ? "created" : "would create"}: ${counts.created}   ${APPLY ? "updated" : "would update"}: ${counts.updated}   skipped (already there): ${counts.skipped}   failed: ${counts.failed}`);
-  log(`  images in articles: ${counts.images}   posts without a cover: ${counts.noCover}`);
+  report.static = counts;
+  log("\n=== events and white paper (from this repo) ===");
+  for (const [k, c] of Object.entries(counts)) {
+    log(`  ${k.padEnd(16)} ${APPLY ? "created" : "would create"}: ${c.created}   ${APPLY ? "updated" : "would update"}: ${c.updated}   skipped (already there): ${c.skipped}   failed: ${c.failed}`);
+  }
 }
 
 report.newTopics = [...topics.added];

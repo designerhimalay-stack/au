@@ -83,7 +83,7 @@ from a `.env` file you do not commit: `node --env-file=.env tools/cms/import-wp.
 - The 77 posts already curated in this repo keep their reviewed text, excerpts and images; every other post is
   converted from the live HTML.
 - Re-running is safe: a slug that is already in the region is skipped. `--existing update` replaces it instead.
-- The single live event and white paper are not imported (both are already in the site's own content).
+- Events and the white paper are imported too, from the hand-written ones in the repo (the live US site has only one of each), into all four regions, because every region's site shows them today. Use `--kind blog` or `--kind event,whitepaper` to import one part, and `--region` to limit regions. An imported event replaces the hand-written one with the same slug, and the imported white paper replaces the hand-written one with the same title.
 - `.cache/wp-import/` holds the raw API responses, `report.json`, and `redirects.csv` (old live URL to new URL,
   only the ones that differ, for the cutover redirects).
 
