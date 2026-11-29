@@ -1,0 +1,490 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { allowedRegions, canDeleteEntry, currentScope } from "@/cms/access";
+import {
+  deleteEntries,
+  displayName,
+  listEntries,
+  listTopics,
+  setEntriesStatus,
+  setEntriesTopic,
+  topicById,
+  type Kind,
+  type Status,
+} from "@/cms/db";
+import { publicPath as regionPath, regionMeta } from "@/cms/regions";
+import { currentUser } from "@/cms/session";
+
+const KINDS = new Set<Kind>(["blog", "whitepaper", "event"]);
+const kind = Astro.params.kind;
+if (!kind || !KINDS.has(kind as Kind)) return new Response(null, { status: 404 });
+const section = kind as Kind;
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const title = section === "blog" ? "Blog" : section === "whitepaper" ? "White papers" : "Events";
+const createLabel = section === "blog" ? "New post" : section === "whitepaper" ? "New paper" : "New event";
+const noun = section === "blog" ? "post" : section === "whitepaper" ? "paper" : "event";
+
+const sizes = [10, 25, 50, 100] as const;
+const parseSize = (raw: string | null) => {
+  const n = Number(raw);
+  return sizes.includes(n as (typeof sizes)[number]) ? n : 25;
+};
+const parsePage = (raw: string | null) => {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : 1;
+};
+
+type SortKey = "published" | "updated";
+const parseSort = (raw: string | null): SortKey => (raw === "updated" ? "updated" : "published");
+const parseDir = (raw: string | null): "asc" | "desc" => (raw === "asc" ? "asc" : "desc");
+
+const query = Astro.url.searchParams;
+let q = (query.get("q") || "").trim();
+let status = (query.get("status") || "").trim() as Status | "";
+let page = parsePage(query.get("page"));
+let size = parseSize(query.get("size"));
+let sort = parseSort(query.get("sort"));
+let dir = parseDir(query.get("dir"));
+let flash = "";
+let error = "";
+
+const selectedIds = (form: FormData) =>
+  form
+    .getAll("ids")
+    .map((value) => Number(value))
+    .filter((id) => Number.isInteger(id) && id > 0);
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  q = String(form.get("q") ?? q).trim();
+  status = (String(form.get("status") ?? status).trim() || "") as Status | "";
+  size = parseSize(String(form.get("size") ?? size));
+  page = parsePage(String(form.get("page") ?? page));
+  sort = parseSort(String(form.get("sort") ?? sort));
+  dir = parseDir(String(form.get("dir") ?? dir));
+  const ids = selectedIds(form);
+  const action = String(form.get("action") ?? "");
+
+  const reach = allowedRegions(user);
+  const reachArg = user.role === "admin" ? null : reach;
+
+  if (!ids.length) error = "Select at least one item.";
+  else if (action === "delete") {
+    const n = await deleteEntries(section, ids, reachArg);
+    flash = `Deleted ${n} ${n === 1 ? noun : `${noun}s`}.`;
+  } else if (action === "deactivate") {
+    const n = await setEntriesStatus(section, ids, "deactivated", reachArg);
+    flash = `Deactivated ${n} ${n === 1 ? noun : `${noun}s`}.`;
+  } else if (action === "activate") {
+    const n = await setEntriesStatus(section, ids, "published", reachArg);
+    flash = `Activated ${n} ${n === 1 ? noun : `${noun}s`}.`;
+  } else if (action === "topic") {
+    const topicId = Number(form.get("bulk_topic"));
+    const topic = Number.isInteger(topicId) ? await topicById(topicId) : undefined;
+    if (!topic) error = "Pick a topic for the selected items.";
+    else {
+      const n = await setEntriesTopic(section, ids, topic.id, topic.name, reachArg);
+      flash = `Moved ${n} ${n === 1 ? noun : `${noun}s`} to ${topic.name}.`;
+    }
+  }
+
+  if (!error) {
+    const next = new URL(Astro.url);
+    next.searchParams.set("q", q);
+    if (status) next.searchParams.set("status", status);
+    else next.searchParams.delete("status");
+    next.searchParams.set("page", String(page));
+    next.searchParams.set("size", String(size));
+    next.searchParams.set("sort", sort);
+    next.searchParams.set("dir", dir);
+    if (flash) next.searchParams.set("ok", flash);
+    else next.searchParams.delete("ok");
+    return Astro.redirect(next.pathname + next.search);
+  }
+}
+
+flash = flash || query.get("ok") || "";
+
+const scope = currentScope(Astro.cookies, user);
+const all = await listEntries(section, user.role === "admin" && !scope.selected ? null : scope.regions);
+const topics = await listTopics();
+const filtered = all
+  .filter((row) => {
+    if (status && row.status !== status) return false;
+    if (!q) return true;
+    const hay = `${row.title} ${row.slug} ${row.category} ${row.summary}`.toLowerCase();
+    return hay.includes(q.toLowerCase());
+  })
+  .sort((a, b) => {
+    const aTime = (sort === "updated" ? a.updated_at : a.published_at).getTime();
+    const bTime = (sort === "updated" ? b.updated_at : b.published_at).getTime();
+    const diff = dir === "asc" ? aTime - bTime : bTime - aTime;
+    return diff !== 0 ? diff : b.id - a.id;
+  });
+
+const total = filtered.length;
+const pages = Math.max(1, Math.ceil(total / size));
+if (page > pages) page = pages;
+const start = (page - 1) * size;
+const rows = filtered.slice(start, start + size);
+
+const fmtDate = (value: Date) =>
+  value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+const authorLabel = (row: (typeof all)[number]) => {
+  if (!row.author_id) return "AptaCloud";
+  return displayName({
+    first_name: row.first_name ?? "",
+    last_name: row.last_name ?? "",
+    email: row.email,
+  });
+};
+
+const listHref = (overrides: Record<string, string | number> = {}) => {
+  const params = new URLSearchParams();
+  const nextQ = "q" in overrides ? String(overrides.q) : q;
+  const nextStatus = "status" in overrides ? String(overrides.status) : status;
+  const nextPage = "page" in overrides ? Number(overrides.page) : page;
+  const nextSize = "size" in overrides ? Number(overrides.size) : size;
+  const nextSort = "sort" in overrides ? String(overrides.sort) : sort;
+  const nextDir = "dir" in overrides ? String(overrides.dir) : dir;
+  if (nextQ) params.set("q", nextQ);
+  if (nextStatus) params.set("status", nextStatus);
+  params.set("page", String(nextPage));
+  params.set("size", String(nextSize));
+  params.set("sort", nextSort);
+  params.set("dir", nextDir);
+  const qs = params.toString();
+  return `${withBase(`/admin/content/${section}/`)}${qs ? `?${qs}` : ""}`;
+};
+
+const sortHref = (key: SortKey) => {
+  const nextDir = sort === key && dir === "desc" ? "asc" : "desc";
+  return listHref({ sort: key, dir: nextDir, page: 1 });
+};
+
+const sortLabel = (key: SortKey, label: string) => {
+  if (sort !== key) return label;
+  return `${label} ${dir === "asc" ? "↑" : "↓"}`;
+};
+
+const rangeStart = total === 0 ? 0 : start + 1;
+const rangeEnd = Math.min(start + size, total);
+
+
+const ICON = {
+  trash:
+    '<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M7 7l1 12h8l1-12"/><path d="M10 11v5M14 11v5"/>',
+  eyeOff:
+    '<path d="M3 3l18 18"/><path d="M10.6 10.7a2 2 0 0 0 2.8 2.8"/><path d="M9.4 5.5A9.8 9.8 0 0 1 12 5c5 0 8.5 4.5 9.5 6-.4.6-1.2 1.7-2.4 2.8"/><path d="M6.1 6.1C4.2 7.5 2.9 9.3 2.5 11c1 1.5 4.5 6 9.5 6 1.2 0 2.3-.2 3.3-.6"/>',
+  eye: '<path d="M2.5 12C3.5 10.5 7 6 12 6s8.5 4.5 9.5 6c-1 1.5-4.5 6-9.5 6s-8.5-4.5-9.5-6z"/><circle cx="12" cy="12" r="2.5"/>',
+  external:
+    '<path d="M14 5h5v5"/><path d="M10 14 19 5"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+};
+---
+
+<Shell title={title} user={user}>
+  <div class="page-head">
+    <div>
+      <h1>{title}</h1>
+      <p class="lede">
+        {all.length === 0 ? `No ${noun}s yet.` : `${total} shown`}
+        {scope.selected ? ` in ${regionMeta(scope.selected).label}` : scope.allowed.length > 1 ? " across your regions" : ""}.
+        Only published items go live, and only on the sites listed under each title.
+      </p>
+    </div>
+    <a class="button sm" href={withBase(`/admin/content/${section}/new/`)}>{createLabel}</a>
+  </div>
+
+  {flash && <p class="ok">{flash}</p>}
+  {error && <p class="error">{error}</p>}
+
+  {all.length > 0 ? (
+    <form class="index-form" method="post" data-index-form>
+      <input type="hidden" name="q" value={q} />
+      <input type="hidden" name="status" value={status} />
+      <input type="hidden" name="page" value={String(page)} />
+      <input type="hidden" name="size" value={String(size)} />
+      <input type="hidden" name="sort" value={sort} />
+      <input type="hidden" name="dir" value={dir} />
+
+      <div class="index-tools" role="search">
+        <label class="index-search">
+          <span class="sr">Search</span>
+          <input type="search" value={q} placeholder={`Search ${noun}s`} data-filter-q />
+        </label>
+        <label>
+          <span class="sr">Status</span>
+          <select data-filter-status>
+            <option value="">All statuses</option>
+            <option value="published" selected={status === "published"}>Published</option>
+            <option value="draft" selected={status === "draft"}>Draft</option>
+            <option value="deactivated" selected={status === "deactivated"}>Deactivated</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="bulk-bar" data-bulk-bar hidden>
+        <p data-bulk-count>0 selected</p>
+        <label>
+          <span class="sr">Topic</span>
+          <select name="bulk_topic">
+            <option value="">Change topic…</option>
+            {topics.map((topic) => (
+              <option value={String(topic.id)}>{topic.name}</option>
+            ))}
+          </select>
+        </label>
+        <button class="ghost sm" type="submit" name="action" value="topic">Apply topic</button>
+        <button class="ghost sm" type="submit" name="action" value="activate">Activate</button>
+        <button class="ghost sm" type="submit" name="action" value="deactivate">Deactivate</button>
+        <button class="danger sm" type="submit" name="action" value="delete" data-bulk-delete>Delete</button>
+      </div>
+
+      {rows.length > 0 ? (
+        <div class:list={["index", "selectable", section === "blog" ? "has-author" : "no-author"]}>
+          <div class="index-cols">
+            <label class="index-check">
+              <input type="checkbox" data-check-all aria-label="Select all on this page" />
+            </label>
+            <span class="index-cols-thumb" aria-hidden="true"></span>
+            <span class="index-cols-main">Title</span>
+            <span>Topic</span>
+            {section === "blog" && <span>Author</span>}
+            <a
+              class:list={["index-sort", sort === "published" && "is-active"]}
+              href={sortHref("published")}
+              aria-sort={sort === "published" ? (dir === "asc" ? "ascending" : "descending") : "none"}
+            >{sortLabel("published", "Published")}</a>
+            <a
+              class:list={["index-sort", sort === "updated" && "is-active"]}
+              href={sortHref("updated")}
+              aria-sort={sort === "updated" ? (dir === "asc" ? "ascending" : "descending") : "none"}
+            >{sortLabel("updated", "Updated")}</a>
+            <span class="sr">Actions</span>
+          </div>
+          {rows.map((row) => (
+            <div class:list={["index-row", row.status === "deactivated" && "is-deactivated"]}>
+              <label class="index-check">
+                <input type="checkbox" name="ids" value={String(row.id)} data-row-check />
+              </label>
+              {row.cover_id ? (
+                <img class="index-thumb" src={withBase(`/media/${row.cover_id}`)} alt="" width="72" height="48" loading="lazy" />
+              ) : (
+                <span class="index-thumb empty" aria-hidden="true" />
+              )}
+              <a class="index-main" href={withBase(`/admin/content/${section}/${row.id}/`)}>
+                <strong>{row.title}</strong>
+                <span class="meta">/{row.slug}/{row.status === "draft" ? " · Draft" : ""}</span>
+                <span class="rg-list">
+                  {row.regions.map((region) => (
+                    <span class:list={["rg", { off: row.status !== "published" }]} title={regionMeta(region).label}>{regionMeta(region).code}</span>
+                  ))}
+                </span>
+              </a>
+              <span class="index-cell topic">{row.category || " - "}</span>
+              {section === "blog" && <span class="index-cell author">{authorLabel(row)}</span>}
+              <span class="index-cell date published">{fmtDate(row.published_at)}</span>
+              <span class="index-cell date updated">{fmtDate(row.updated_at)}</span>
+              <div class="index-row-actions">
+                {row.status === "published" && (
+                  <a
+                    class="index-icon"
+                    href={regionPath(row.regions[0], section, row.slug)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`View on the ${regionMeta(row.regions[0]).label} site (after publish)`}
+                    aria-label={`View ${row.title} on site`}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.external} />
+                  </a>
+                )}
+                {row.status === "deactivated" || row.status === "draft" ? (
+                  <button
+                    class="index-icon"
+                    type="submit"
+                    form={`entry-action-${row.id}`}
+                    name="action"
+                    value="activate"
+                    title="Activate"
+                    aria-label={`Activate ${row.title}`}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.eye} />
+                  </button>
+                ) : (
+                  <button
+                    class="index-icon is-off"
+                    type="submit"
+                    form={`entry-action-${row.id}`}
+                    name="action"
+                    value="deactivate"
+                    title="Deactivate"
+                    aria-label={`Deactivate ${row.title}`}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.eyeOff} />
+                  </button>
+                )}
+                {canDeleteEntry(user, row.regions) && (
+                <button
+                  class="index-icon"
+                  type="submit"
+                  form={`entry-action-${row.id}`}
+                  name="action"
+                  value="delete"
+                  title="Delete"
+                  aria-label={`Delete ${row.title}`}
+                  data-row-delete
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.trash} />
+                </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <p>No {noun}s match these filters.</p>
+        </div>
+      )}
+
+      {total > 0 && (
+        <div class="index-foot">
+          <div class="index-foot-meta">
+            <p class="meta">{rangeStart}–{rangeEnd} of {total}</p>
+            <label class="page-size">
+              <span class="meta">Rows</span>
+              <select data-filter-size>
+                {sizes.map((option) => (
+                  <option value={String(option)} selected={size === option}>{option}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div class="pager">
+            {page > 1 ? (
+              <a class="button ghost sm" href={listHref({ page: page - 1 })}>Previous</a>
+            ) : (
+              <span class="button ghost sm disabled">Previous</span>
+            )}
+            <span class="meta">Page {page} of {pages}</span>
+            {page < pages ? (
+              <a class="button ghost sm" href={listHref({ page: page + 1 })}>Next</a>
+            ) : (
+              <span class="button ghost sm disabled">Next</span>
+            )}
+          </div>
+        </div>
+      )}
+    </form>
+  ) : (
+    <div class="empty-state">
+      <p>Create a {noun} to see it listed here.</p>
+      <a class="button sm" href={withBase(`/admin/content/${section}/new/`)}>{createLabel}</a>
+    </div>
+  )}
+
+  {rows.map((row) => (
+    <form id={`entry-action-${row.id}`} method="post" class="sr" aria-hidden="true">
+      <input type="hidden" name="q" value={q} />
+      <input type="hidden" name="status" value={status} />
+      <input type="hidden" name="page" value={String(page)} />
+      <input type="hidden" name="size" value={String(size)} />
+      <input type="hidden" name="sort" value={sort} />
+      <input type="hidden" name="dir" value={dir} />
+      <input type="hidden" name="ids" value={String(row.id)} />
+    </form>
+  ))}
+
+  <script>
+    const form = document.querySelector("[data-index-form]");
+    if (form instanceof HTMLFormElement) {
+      const bar = form.querySelector("[data-bulk-bar]");
+      const count = form.querySelector("[data-bulk-count]");
+      const all = form.querySelector("[data-check-all]");
+      const boxes = () =>
+        [...form.querySelectorAll("[data-row-check]")].filter((el): el is HTMLInputElement => el instanceof HTMLInputElement);
+
+      const sync = () => {
+        const selected = boxes().filter((box) => box.checked);
+        const n = selected.length;
+        if (bar instanceof HTMLElement) bar.hidden = n === 0;
+        if (count) count.textContent = `${n} selected`;
+        if (all instanceof HTMLInputElement) {
+          const totalBoxes = boxes().length;
+          all.checked = totalBoxes > 0 && n === totalBoxes;
+          all.indeterminate = n > 0 && n < totalBoxes;
+        }
+      };
+
+      form.addEventListener("change", (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        if (target.hasAttribute("data-check-all") && all instanceof HTMLInputElement) {
+          for (const box of boxes()) box.checked = all.checked;
+        }
+        sync();
+      });
+
+      form.querySelector("[data-bulk-delete]")?.addEventListener("click", (event) => {
+        const n = boxes().filter((box) => box.checked).length;
+        if (!window.confirm(`Delete ${n} selected item${n === 1 ? "" : "s"}? This cannot be undone.`)) {
+          event.preventDefault();
+        }
+      });
+
+      document.querySelectorAll("[data-row-delete]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          if (!window.confirm("Delete this item? This cannot be undone.")) event.preventDefault();
+        });
+      });
+
+      const applyFilters = (resetPage = true) => {
+        const params = new URLSearchParams(window.location.search);
+        const qInput = form.querySelector("[data-filter-q]");
+        const statusInput = form.querySelector("[data-filter-status]");
+        const sizeInput = form.querySelector("[data-filter-size]");
+        if (qInput instanceof HTMLInputElement) {
+          if (qInput.value.trim()) params.set("q", qInput.value.trim());
+          else params.delete("q");
+        }
+        if (statusInput instanceof HTMLSelectElement) {
+          if (statusInput.value) params.set("status", statusInput.value);
+          else params.delete("status");
+        }
+        if (sizeInput instanceof HTMLSelectElement) params.set("size", sizeInput.value);
+        // Keep current sort/dir from the URL when filtering
+        if (resetPage) params.set("page", "1");
+        const qs = params.toString();
+        window.location.href = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+      };
+
+      form.querySelector("[data-filter-status]")?.addEventListener("change", () => applyFilters(true));
+      form.querySelector("[data-filter-size]")?.addEventListener("change", () => applyFilters(true));
+
+      let searchTimer = 0;
+      const qInput = form.querySelector("[data-filter-q]");
+      if (qInput instanceof HTMLInputElement) {
+        qInput.addEventListener("input", () => {
+          window.clearTimeout(searchTimer);
+          searchTimer = window.setTimeout(() => applyFilters(true), 280);
+        });
+        qInput.addEventListener("keydown", (event) => {
+          if (event instanceof KeyboardEvent && event.key === "Enter") {
+            event.preventDefault();
+            window.clearTimeout(searchTimer);
+            applyFilters(true);
+          }
+        });
+      }
+
+      sync();
+    }
+  </script>
+</Shell>

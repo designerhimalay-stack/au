@@ -1,0 +1,588 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { allowedRegions, canSeeEntry, currentScope, defaultRegions, mergeRegions } from "@/cms/access";
+import {
+  displayName,
+  entryById,
+  listTopics,
+  listUsers,
+  releaseMedia,
+  resolveTopic,
+  saveEntry,
+  SlugTakenError,
+  slugConflicts,
+  type EntryInput,
+  type Kind,
+} from "@/cms/db";
+import { cleanRegions, publicPath, REGIONS, regionLabel, regionMeta } from "@/cms/regions";
+import { currentUser } from "@/cms/session";
+import {
+  cleanText,
+  formatHighlights,
+  isEmptyHtml,
+  paragraphsToHtml,
+  parseHighlights,
+  parseParagraphs,
+  plainFromHtml,
+  readTimeForHtml,
+  sanitizeHtml,
+  slugifyTitle,
+} from "@/cms/text";
+import { readDocument, readImage } from "@/cms/upload";
+
+const KINDS = new Set<Kind>(["blog", "whitepaper", "event"]);
+const kindParam = Astro.params.kind ?? "";
+if (!KINDS.has(kindParam as Kind)) return new Response(null, { status: 404 });
+const kind = kindParam as Kind;
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const idParam = Astro.params.id ?? "new";
+const creating = idParam === "new";
+const existingId = creating ? null : Number(idParam);
+if (!creating && !Number.isInteger(existingId)) return new Response(null, { status: 404 });
+
+const existing = existingId ? await entryById(existingId) : undefined;
+if (!creating && (!existing || existing.kind !== kind || !canSeeEntry(user, existing.regions))) {
+  return new Response(null, { status: 404 });
+}
+
+const reach = allowedRegions(user);
+const scope = currentScope(Astro.cookies, user);
+
+const text = (body: Record<string, unknown>, key: string): string =>
+  typeof body[key] === "string" ? body[key] : "";
+
+const day = (value: Date | string | undefined): string => {
+  if (!value) return "";
+  const iso = value instanceof Date ? value.toISOString() : value;
+  return iso.slice(0, 10);
+};
+
+let error = "";
+let title = existing?.title ?? "";
+let slug = existing?.slug ?? "";
+let status = existing?.status ?? "draft";
+let summary = existing?.summary ?? "";
+let category = existing?.category ?? "";
+let topicId = existing?.topic_id ? String(existing.topic_id) : "";
+let newTopic = "";
+let authorId = existing?.author_id ? String(existing.author_id) : "";
+let published = day(existing?.published_at);
+let regions = existing ? existing.regions : defaultRegions(scope);
+let bodyHtml = text(existing?.body ?? {}, "html");
+let introHtml =
+  text(existing?.body ?? {}, "introHtml") ||
+  (Array.isArray(existing?.body.intro) ? paragraphsToHtml(existing.body.intro as string[]) : "");
+let highlights = formatHighlights(Array.isArray(existing?.body.highlights) ? (existing.body.highlights as { title: string; body: string }[]) : []);
+let tagline = text(existing?.body ?? {}, "tagline") || "";
+const storedDescription = existing?.body.description;
+let descriptionHtml =
+  typeof storedDescription === "string"
+    ? storedDescription.includes("<")
+      ? storedDescription
+      : storedDescription
+        ? `<p>${storedDescription}</p>`
+        : ""
+    : Array.isArray(storedDescription)
+      ? paragraphsToHtml(storedDescription as string[])
+      : "";
+let start = text(existing?.body ?? {}, "start");
+let end = text(existing?.body ?? {}, "end");
+let dates = text(existing?.body ?? {}, "dates");
+let place = text(existing?.body ?? {}, "place");
+let city = text(existing?.body ?? {}, "city");
+let register = text(existing?.body ?? {}, "register");
+let coverId = existing?.cover_id ?? null;
+let fileId = existing?.file_id ?? null;
+let fileName = existing?.file_name ?? "";
+let coverRemoved = existing?.body.cover_removed === "1";
+let coverAlt = text(existing?.body ?? {}, "coverAlt");
+let seoTitle = existing?.seo_title ?? "";
+let seoDescription = existing?.seo_description ?? "";
+let seoKeywords = existing?.seo_keywords ?? "";
+let canonicalUrl = existing?.canonical_url ?? "";
+let socialTitle = text(existing?.body ?? {}, "socialTitle");
+let socialDescription = text(existing?.body ?? {}, "socialDescription");
+
+if (Astro.request.method === "POST") {
+  try {
+    const form = await Astro.request.formData();
+
+    title = String(form.get("title") ?? "").trim();
+    slug = slugifyTitle(String(form.get("slug") ?? "") || title);
+    {
+      const next = String(form.get("status") ?? "");
+      status = next === "published" || next === "deactivated" ? next : "draft";
+    }
+    summary = String(form.get("summary") ?? "").trim();
+    topicId = String(form.get("topic_id") ?? "");
+    newTopic = String(form.get("new_topic") ?? "").trim();
+    authorId = String(form.get("author_id") ?? "");
+    published = String(form.get("published") ?? "");
+    regions = mergeRegions(existing?.regions ?? [], cleanRegions(form.getAll("regions")), reach);
+    bodyHtml = String(form.get("body") ?? "");
+    introHtml = String(form.get("intro") ?? "");
+    highlights = String(form.get("highlights") ?? "");
+    tagline = String(form.get("tagline") ?? "").trim();
+    descriptionHtml = String(form.get("description") ?? "");
+    start = String(form.get("start") ?? "");
+    end = String(form.get("end") ?? "");
+    dates = String(form.get("dates") ?? "").trim();
+    place = String(form.get("place") ?? "").trim();
+    city = String(form.get("city") ?? "").trim();
+    register = String(form.get("register") ?? "").trim();
+    seoTitle = cleanText(String(form.get("seo_title") ?? "")).trim();
+    seoDescription = cleanText(String(form.get("seo_description") ?? "")).trim();
+    seoKeywords = cleanText(String(form.get("seo_keywords") ?? "")).trim();
+    canonicalUrl = cleanText(String(form.get("canonical_url") ?? "")).trim();
+    socialTitle = cleanText(String(form.get("social_title") ?? "")).trim();
+    socialDescription = cleanText(String(form.get("social_description") ?? "")).trim();
+    coverAlt = cleanText(String(form.get("cover_alt") ?? "")).trim().slice(0, 250);
+
+    const image = await readImage(form.get("cover"));
+    let retire: number | null = null;
+    let retireFile: number | null = null;
+    if ("error" in image) error = image.error;
+    else if ("id" in image) {
+      if (coverId && coverId !== image.id) retire = coverId;
+      coverId = image.id;
+      coverRemoved = false;
+    } else if (form.get("remove_cover") === "1") {
+      retire = coverId;
+      coverId = null;
+      coverRemoved = true;
+    }
+
+    if (!error && kind === "whitepaper") {
+      const document = await readDocument(form.get("file"));
+      if ("error" in document) error = document.error;
+      else if ("id" in document) {
+        if (fileId && fileId !== document.id) retireFile = fileId;
+        fileId = document.id;
+        fileName = document.name;
+      } else if (form.get("remove_file") === "1") {
+        retireFile = fileId;
+        fileId = null;
+        fileName = "";
+      }
+    }
+
+    if (!error && !regions.length) error = "Choose at least one region to publish this to.";
+    if (!error && canonicalUrl && !/^https?:\/\//i.test(canonicalUrl)) error = "Canonical address should start with https://.";
+    if (!error && !title) error = "Add a title.";
+    if (!error && !slug) error = "Add a page name.";
+    if (!error) {
+      const clash = await slugConflicts(kind, slug, regions, existing?.id ?? null);
+      if (clash.length) error = `That page name is already used in ${clash.map(regionLabel).join(", ")}.`;
+    }
+
+    let resolvedTopicId: number | null = existing?.topic_id ?? null;
+    if (!error) {
+      const topic = await resolveTopic(topicId, newTopic);
+      if ("error" in topic) error = topic.error;
+      else if (!topic.topicId && kind !== "event") error = "Pick a topic.";
+      else {
+        resolvedTopicId = topic.topicId;
+        category = topic.category;
+        topicId = topic.topicId ? String(topic.topicId) : "";
+        newTopic = "";
+      }
+    }
+
+    if (!error) {
+      const articleHtml = kind === "blog" ? sanitizeHtml(bodyHtml) : "";
+      const paperIntroHtml = kind === "whitepaper" ? sanitizeHtml(introHtml) : "";
+      const eventHtml = kind === "event" ? sanitizeHtml(descriptionHtml) : "";
+      const publishedAt = `${published || new Date().toISOString().slice(0, 10)}T12:00:00.000Z`;
+      const input: EntryInput = {
+        kind,
+        slug,
+        title,
+        status,
+        regions,
+        summary:
+          kind === "event"
+            ? plainFromHtml(eventHtml) || tagline
+            : kind === "whitepaper"
+              ? summary || plainFromHtml(paperIntroHtml)
+              : summary,
+        category,
+        topicId: resolvedTopicId,
+        authorId: kind === "blog" && authorId ? Number(authorId) : null,
+        coverId,
+        fileId: kind === "whitepaper" ? fileId : null,
+        publishedAt: kind === "event" && start ? `${start}T12:00:00.000Z` : publishedAt,
+        seoTitle,
+        seoDescription,
+        seoKeywords,
+        canonicalUrl,
+        body:
+          kind === "blog"
+            ? {
+                html: isEmptyHtml(articleHtml) ? "" : articleHtml,
+                authorName: authorId ? "" : text(existing?.body ?? {}, "authorName") || "AptaCloud",
+                readTime: readTimeForHtml(articleHtml || summary),
+                published: publishedAt,
+                modified: new Date().toISOString(),
+                ...(coverAlt ? { coverAlt } : {}),
+                ...(socialTitle ? { socialTitle } : {}),
+                ...(socialDescription ? { socialDescription } : {}),
+                ...(coverRemoved ? { cover_removed: "1" } : {}),
+              }
+            : kind === "whitepaper"
+              ? {
+                  introHtml: isEmptyHtml(paperIntroHtml) ? "" : paperIntroHtml,
+                  intro: isEmptyHtml(paperIntroHtml) ? parseParagraphs(plainFromHtml(introHtml)) : [],
+                  highlightsTitle: "Key highlights",
+                  highlights: parseHighlights(highlights),
+                  ...(coverAlt ? { coverAlt } : {}),
+                  ...(coverRemoved ? { cover_removed: "1" } : {}),
+                }
+              : {
+                  tagline,
+                  description: isEmptyHtml(eventHtml) ? "" : eventHtml,
+                  start,
+                  end,
+                  dates: dates || [start, end].filter(Boolean).join(" – "),
+                  place,
+                  city,
+                  register,
+                  ...(coverAlt ? { coverAlt } : {}),
+                  ...(coverRemoved ? { cover_removed: "1" } : {}),
+                },
+      };
+      const saved = await saveEntry(existing?.id ?? null, input);
+      await releaseMedia(retire);
+      await releaseMedia(retireFile);
+      return Astro.redirect(withBase(`/admin/content/${kind}/${saved}/?saved=1`));
+    }
+  } catch (caught) {
+    if (caught instanceof SlugTakenError) {
+      error = `That page name is already used in ${caught.regions.map(regionLabel).join(", ")}.`;
+    } else {
+      console.error("CMS entry save failed", caught);
+      const message = caught instanceof Error ? caught.message : "";
+      error =
+        /Object storage is not configured/i.test(message)
+          ? "Image storage is not configured on the server. Link the Railway Bucket variables (BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY, ENDPOINT) to this service."
+          : /over 20MB|JPEG|PNG|WebP|GIF|PDF|Word/i.test(message)
+            ? message
+            : "Could not save this entry (image upload or storage failed). Try a smaller JPEG/PNG/WebP, or check the server logs.";
+    }
+  }
+}
+
+const authors = kind === "blog" ? await listUsers() : [];
+const topics = await listTopics();
+const saved = Astro.url.searchParams.get("saved") === "1";
+const kindLabel = kind === "blog" ? "Blog" : kind === "whitepaper" ? "White papers" : "Events";
+const heading = creating ? `New ${kind === "whitepaper" ? "white paper" : kind}` : title || "Untitled";
+const address = kind === "blog" ? "/blog/" : kind === "whitepaper" ? "/whitepaper/" : "/events/";
+const liveLinks =
+  !creating && status === "published" && slug
+    ? regions.map((region) => ({ region, href: publicPath(region, kind, slug) }))
+    : [];
+const lockedRegions = regions.filter((region) => !reach.includes(region));
+---
+
+<Shell title={heading} user={user}>
+  <div class="edit-top">
+    <a class="crumb" href={withBase(`/admin/content/${kind}/`)}>← {kindLabel}</a>
+    {liveLinks.map((link) => (
+      <a class="edit-view-site" href={link.href} target="_blank" rel="noopener noreferrer">
+        View on {regionMeta(link.region).code} site
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 5h5v5"></path>
+          <path d="M10 14 19 5"></path>
+          <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path>
+        </svg>
+      </a>
+    ))}
+  </div>
+  {saved && !error && <p class="ok">Saved.</p>}
+  {error && <p class="error">{error}</p>}
+  <div class="desk" data-upload-url={withBase("/admin/upload/")}>
+    <form class="desk-grid" method="post" enctype="multipart/form-data" data-rich-form>
+      <div class="sheet">
+        <label class="title-field">
+          <span class="field-label">Title</span>
+          <textarea class="title-input" name="title" rows="2" placeholder="Add a title" required>{title}</textarea>
+        </label>
+        <label class="slug-field">
+          <span class="field-label">URL slug</span>
+          <span class="slug-control">
+            <span class="slug-prefix">{address}</span>
+            <input type="text" name="slug" value={slug} placeholder="page-name" />
+          </span>
+        </label>
+
+        {kind === "blog" && (
+          <>
+            <label class="title-field">
+              <span class="field-label">Summary</span>
+              <textarea class="short" name="summary" placeholder="The deck under the title, and the search snippet if you leave meta description blank.">{summary}</textarea>
+            </label>
+            <div class="block">
+              <div class="block-label">
+                <span>Article</span>
+                <span class="hint">Headings, lists, links and images.</span>
+              </div>
+              <div class="rich-wrap" data-rich-editor data-rich-name="body" data-rich-mode="article">
+                <div class="rich-host"></div>
+                <textarea class="rich-source" name="body" hidden>{bodyHtml}</textarea>
+              </div>
+            </div>
+          </>
+        )}
+
+        {kind === "whitepaper" && (
+          <>
+            <label class="title-field">
+              <span class="field-label">Summary</span>
+              <textarea class="short" name="summary">{summary}</textarea>
+            </label>
+            <div class="block">
+              <div class="block-label">
+                <span>Introduction</span>
+                <span class="hint">Use the toolbar for formatting.</span>
+              </div>
+              <div class="rich-wrap" data-rich-editor data-rich-name="intro" data-rich-mode="basic">
+                <div class="rich-host"></div>
+                <textarea class="rich-source" name="intro" hidden>{introHtml}</textarea>
+              </div>
+            </div>
+            <label class="inset">
+              Highlights
+              <textarea name="highlights" placeholder="Title, then the paragraph. Blank line before the next highlight.">{highlights}</textarea>
+              <span class="hint">A title, then the paragraph, with a blank line before the next highlight.</span>
+            </label>
+          </>
+        )}
+
+        {kind === "event" && (
+          <>
+            <div class="inset-grid">
+              <label>
+                Tagline
+                <input type="text" name="tagline" value={tagline} />
+              </label>
+              <label>
+                Venue
+                <input type="text" name="place" value={place} />
+              </label>
+              <label>
+                City
+                <input type="text" name="city" value={city} />
+              </label>
+              <label>
+                Register link
+                <input type="url" name="register" value={register} placeholder="https://" />
+              </label>
+              <label class="span-2">
+                Dates as shown
+                <input type="text" name="dates" value={dates} placeholder="03 Aug – 07 Aug 2025" />
+              </label>
+            </div>
+            <div class="block">
+              <div class="block-label">
+                <span>Description</span>
+                <span class="hint">Shown on the event page under the tagline.</span>
+              </div>
+              <div class="rich-wrap" data-rich-editor data-rich-name="description" data-rich-mode="basic">
+                <div class="rich-host"></div>
+                <textarea class="rich-source" name="description" hidden>{descriptionHtml}</textarea>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <aside class="rail">
+        <div class="rail-body">
+          <section class="panel">
+            <h2>Publish</h2>
+            <fieldset class="region-picks">
+              <legend>Show on these sites</legend>
+              {REGIONS.map((region) => {
+                const locked = !reach.includes(region.id);
+                return (
+                  <label class:list={["region-pick", { locked }]}>
+                    <input
+                      type="checkbox"
+                      name="regions"
+                      value={region.id}
+                      checked={regions.includes(region.id)}
+                      disabled={locked}
+                    />
+                    <span>
+                      <b>{region.label}</b>
+                      <small>{region.base || "/"}</small>
+                    </span>
+                  </label>
+                );
+              })}
+              <span class="hint">
+                {lockedRegions.length
+                  ? `Also live on ${lockedRegions.map(regionLabel).join(", ")} (managed by someone else).`
+                  : "Pick every country site this should appear on. The same page name can be used again for a different region."}
+              </span>
+            </fieldset>
+            <label>
+              Status
+              <select name="status">
+                <option value="draft" selected={status === "draft"}>Draft</option>
+                <option value="published" selected={status === "published"}>Published</option>
+                <option value="deactivated" selected={status === "deactivated"}>Deactivated</option>
+              </select>
+            </label>
+            {kind === "blog" && (
+              <label>
+                Published
+                <input type="date" name="published" value={published} />
+              </label>
+            )}
+            {kind === "event" && (
+              <>
+                <label>
+                  Starts
+                  <input type="date" name="start" value={start} />
+                </label>
+                <label>
+                  Ends
+                  <input type="date" name="end" value={end} />
+                </label>
+              </>
+            )}
+          </section>
+
+          <section class="panel">
+            <h2>{kind === "blog" ? "Byline" : "Details"}</h2>
+            <label>
+              Topic
+              <select name="topic_id">
+                <option value="">{kind === "event" ? "No topic" : "Select a topic"}</option>
+                {topics.map((topic) => (
+                  <option value={String(topic.id)} selected={topicId === String(topic.id)}>
+                    {topic.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Or new topic
+              <input type="text" name="new_topic" value={newTopic} placeholder="Creates a topic on save" />
+            </label>
+            {kind === "blog" && (
+              <label>
+                Author
+                <select name="author_id">
+                  <option value="">No linked profile</option>
+                  {authors.map((author) => (
+                    <option value={String(author.id)} selected={authorId === String(author.id)}>
+                      {displayName(author)}
+                    </option>
+                  ))}
+                </select>
+                <span class="hint">Photo, first name, last name and bio from that profile.</span>
+              </label>
+            )}
+          </section>
+
+          <section class="panel" data-preview-frame>
+            <h2>Cover</h2>
+            <div class="media-slot" data-media-slot>
+              <img class="cover-preview" data-preview src={coverId ? withBase(`/media/${coverId}`) : undefined} alt="" hidden={!coverId} />
+              <button type="button" class="media-clear" data-clear-media aria-label="Remove cover" hidden={!coverId}>×</button>
+              <input type="hidden" name="remove_cover" value="" data-remove-flag />
+            </div>
+            <span class="file-btn">
+              {coverId ? "Replace image" : "Upload image"}
+              <input data-file-preview type="file" name="cover" accept="image/jpeg,image/png,image/webp,image/gif" />
+            </span>
+            <p class="hint chosen" data-chosen hidden></p>
+            {kind === "blog" && (
+              <label>
+                Cover alt text
+                <input type="text" name="cover_alt" value={coverAlt} maxlength="250" />
+                <span class="hint">Describe the image and include the main keyword. Blank uses the title.</span>
+              </label>
+            )}
+          </section>
+
+          {kind === "whitepaper" && (
+            <section class="panel" data-preview-frame>
+              <h2>Paper file</h2>
+              <div class="file-card" data-media-slot hidden={!fileId}>
+                <p class="file-name" data-file-name-label>{fileName || (fileId ? `File #${fileId}` : "")}</p>
+                <div class="file-actions">
+                  {fileId ? (
+                    <a class="button ghost" data-file-link href={withBase(`/media/${fileId}?download=1`)}>Download</a>
+                  ) : (
+                    <span class="button ghost" data-file-link hidden>Download</span>
+                  )}
+                  <button type="button" class="ghost file-remove" data-clear-media aria-label="Remove file" hidden={!fileId}>Remove</button>
+                </div>
+                <input type="hidden" name="remove_file" value="" data-remove-flag />
+              </div>
+              <span class="file-btn">
+                <span data-file-btn-label>{fileId ? "Replace file" : "Upload the paper"}</span>
+                <input data-file-name type="file" name="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+              </span>
+              <p class="hint chosen" data-chosen hidden></p>
+              <span class="hint">PDF or Word, up to 20MB. Download the current file, or choose another to replace it. Published papers offer this file on the site.</span>
+            </section>
+          )}
+
+          <section class="panel">
+            <h2>Search</h2>
+            <label>
+              SEO title
+              <input type="text" name="seo_title" value={seoTitle} />
+              <span class="hint">Tab and share title. Blank uses the title.</span>
+            </label>
+            <label>
+              Meta description
+              <textarea class="short" name="seo_description">{seoDescription}</textarea>
+              <span class="hint">Blank keeps the description the page already builds.</span>
+            </label>
+            {kind === "blog" && (
+              <>
+                <label>
+                  Social title
+                  <input type="text" name="social_title" value={socialTitle} />
+                  <span class="hint">Open Graph and X title. Blank uses the SEO title.</span>
+                </label>
+                <label>
+                  Social description
+                  <textarea class="short" name="social_description">{socialDescription}</textarea>
+                  <span class="hint">Share-card description. Blank uses the meta description.</span>
+                </label>
+              </>
+            )}
+            <label>
+              Meta keywords
+              <input type="text" name="seo_keywords" value={seoKeywords} placeholder="Comma-separated" />
+            </label>
+            <label>
+              Canonical URL
+              <input type="url" name="canonical_url" value={canonicalUrl} placeholder="https://" />
+              <span class="hint">Blank uses this page’s own address.</span>
+            </label>
+          </section>
+        </div>
+        <div class="rail-save">
+          <button type="submit">Save</button>
+        </div>
+      </aside>
+    </form>
+  </div>
+  <script>
+    import { mountRichEditors } from "@/client/rich-editor";
+    mountRichEditors();
+  </script>
+</Shell>

@@ -1,0 +1,13 @@
+---
+export const prerender = false;
+
+import { withBase } from "@/lib/paths";
+import { currentUser } from "@/cms/session";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id < 1) return new Response(null, { status: 404 });
+return Astro.redirect(withBase(`/admin/topics/?edit=${id}`));
+---

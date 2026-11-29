@@ -1,0 +1,107 @@
+---
+export const prerender = false;
+
+import { withBase } from "@/lib/paths";
+import { hashPassword } from "@/cms/auth";
+import {
+  releaseMedia,
+  updateUser,
+  userByEmail,
+  userById,
+} from "@/cms/db";
+import { currentUser } from "@/cms/session";
+import { cleanText } from "@/cms/text";
+import { readImage } from "@/cms/upload";
+
+const actor = await currentUser(Astro.cookies);
+if (!actor) return Astro.redirect(withBase("/admin/login/"));
+
+const idParam = Astro.params.id ?? "me";
+const self = idParam === "me" || idParam === String(actor.id);
+
+const adminRoot = withBase("/admin").replace(/\/+$/, "");
+const safeReturnTo = (raw: string) => {
+  try {
+    const url = new URL(raw, Astro.url.origin);
+    if (url.origin !== Astro.url.origin) return null;
+    if (url.pathname !== adminRoot && !url.pathname.startsWith(`${adminRoot}/`)) return null;
+    if (url.pathname.includes("/admin/users/me")) return null;
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return null;
+  }
+};
+
+const profileRedirect = (returnTo: string | null, opts: { saved?: boolean; error?: string } = {}) => {
+  const base = returnTo || withBase("/admin/");
+  const url = new URL(base, Astro.url.origin);
+  url.searchParams.set("profile", "1");
+  if (opts.saved) url.searchParams.set("saved", "1");
+  if (opts.error) url.searchParams.set("profile_error", opts.error);
+  return Astro.redirect(`${url.pathname}${url.search}`);
+};
+
+if (idParam === "new") {
+  if (actor.role !== "admin") return Astro.redirect(withBase("/admin/"));
+  return Astro.redirect(withBase("/admin/users/?new=1"));
+}
+
+if (!self) {
+  if (actor.role !== "admin") return Astro.redirect(withBase("/admin/"));
+  const id = Number(idParam);
+  if (!Number.isInteger(id) || id < 1) return new Response(null, { status: 404 });
+  return Astro.redirect(withBase(`/admin/users/?edit=${id}`));
+}
+
+if (Astro.request.method === "GET") {
+  const from = safeReturnTo(Astro.request.headers.get("referer") || "");
+  return profileRedirect(from);
+}
+
+const record = await userById(actor.id);
+if (!record) return new Response(null, { status: 404 });
+
+const form = await Astro.request.formData();
+const returnTo = safeReturnTo(String(form.get("return_to") ?? ""));
+
+let error = "";
+let email = String(form.get("email") ?? "").trim().toLowerCase();
+let firstName = cleanText(String(form.get("first_name") ?? "")).trim();
+let lastName = cleanText(String(form.get("last_name") ?? "")).trim();
+let bio = cleanText(String(form.get("bio") ?? "")).trim();
+let imageId = record.image_id;
+const password = String(form.get("password") ?? "");
+let retire: number | null = null;
+
+const image = await readImage(form.get("image"));
+if ("error" in image) error = image.error;
+else if ("id" in image) {
+  if (imageId && imageId !== image.id) retire = imageId;
+  imageId = image.id;
+} else if (form.get("remove_image") === "1") {
+  retire = imageId;
+  imageId = null;
+}
+
+if (!error && !firstName) error = "Add a first name.";
+if (!error && !lastName) error = "Add a last name.";
+if (!error && !email.includes("@")) error = "Add an email.";
+if (!error && password && password.length < 8) error = "Use a password of at least 8 characters.";
+const clash = !error ? await userByEmail(email) : undefined;
+if (clash && clash.id !== record.id) error = "That email is already used.";
+
+if (error) return profileRedirect(returnTo, { error });
+
+await updateUser(record.id, {
+  email,
+  role: record.role,
+  firstName,
+  lastName,
+  bio,
+  imageId,
+  regions: record.regions,
+  passwordHash: password ? hashPassword(password) : undefined,
+});
+await releaseMedia(retire);
+return profileRedirect(returnTo, { saved: true });
+---

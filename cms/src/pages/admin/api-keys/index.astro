@@ -1,0 +1,223 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { apiKeyById, deleteApiKey, insertApiKey, listApiKeys, updateApiKey } from "@/cms/api-keys";
+import { cleanRegions, REGIONS, regionMeta, type RegionId } from "@/cms/regions";
+import { currentUser } from "@/cms/session";
+import { cleanText } from "@/cms/text";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+if (user.role !== "admin") return Astro.redirect(withBase("/admin/"));
+
+const query = Astro.url.searchParams;
+let error = "";
+let formName = "";
+let formNote = "";
+let formActive = true;
+let formRegions: RegionId[] = [];
+let editingId: number | null = null;
+let creating = false;
+let createdKey = query.get("created") || "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "save");
+  formName = cleanText(String(form.get("name") ?? "")).trim();
+  formNote = cleanText(String(form.get("note") ?? "")).trim();
+  formActive = form.get("active") === "on" || form.get("active") === "true";
+  formRegions = cleanRegions(form.getAll("regions"));
+  const idRaw = Number(form.get("id"));
+  editingId = Number.isInteger(idRaw) && idRaw > 0 ? idRaw : null;
+  creating = !editingId && action === "save";
+
+  if (action === "delete" && editingId) {
+    await deleteApiKey(editingId);
+    return Astro.redirect(withBase("/admin/api-keys/?ok=Deleted"));
+  }
+  if (!formName) error = "Add a name for this key.";
+  else if (creating) {
+    const created = await insertApiKey({ name: formName, note: formNote, createdBy: user.id, regions: formRegions });
+    return Astro.redirect(
+      withBase(`/admin/api-keys/?edit=${created.id}&created=${encodeURIComponent(created.key)}`),
+    );
+  } else if (editingId) {
+    await updateApiKey(editingId, { name: formName, note: formNote, active: formActive, regions: formRegions });
+    return Astro.redirect(withBase("/admin/api-keys/?ok=Saved"));
+  }
+} else {
+  creating = query.get("new") === "1";
+  const editRaw = Number(query.get("edit"));
+  if (Number.isInteger(editRaw) && editRaw > 0) {
+    editingId = editRaw;
+    const record = await apiKeyById(editRaw);
+    if (record) {
+      formName = record.name;
+      formNote = record.note;
+      formActive = record.active;
+      formRegions = record.regions;
+    } else {
+      editingId = null;
+      createdKey = "";
+    }
+  }
+}
+
+const keys = await listApiKeys();
+const editing = editingId ? await apiKeyById(editingId) : undefined;
+const openModal = creating || Boolean(editing) || Boolean(error) || Boolean(createdKey);
+const flash = query.get("ok") || "";
+
+const fmtDate = (value: Date | null) =>
+  value ? value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : " - ";
+---
+
+<Shell title="API keys" user={user}>
+  <div class="page-head">
+    <div>
+      <h1>API keys</h1>
+      <p class="lede">{keys.length === 0 ? "No keys yet." : `${keys.length} ${keys.length === 1 ? "key" : "keys"}`}</p>
+    </div>
+    <a class="button sm" href={withBase("/admin/api-keys/?new=1")}>New key</a>
+  </div>
+
+  {flash && <p class="ok">{flash}.</p>}
+
+  {keys.length > 0 ? (
+    <div class="index keys-index">
+      <div class="index-cols keys-cols">
+        <span class="index-cols-main">Name</span>
+        <span>Prefix</span>
+        <span>Created</span>
+        <span>Last used</span>
+        <span>Status</span>
+        <span class="sr">Actions</span>
+      </div>
+      {keys.map((key) => (
+        <div class="index-row keys-row">
+          <a class="index-main" href={withBase(`/admin/api-keys/?edit=${key.id}`)}>
+            <strong>{key.name}</strong>
+            {key.note ? <span class="meta">{key.note}</span> : <span class="meta">No note</span>}
+            <span class="rg-list">
+              {key.regions.length ? (
+                key.regions.map((region) => <span class="rg" title={regionMeta(region).label}>{regionMeta(region).code}</span>)
+              ) : (
+                <span class="rg all">All regions</span>
+              )}
+            </span>
+          </a>
+          <span class="index-cell mono">{key.key_prefix}…</span>
+          <span class="index-cell date">{fmtDate(key.created_at)}</span>
+          <span class="index-cell date">{fmtDate(key.last_used_at)}</span>
+          <span class:list={["pill", key.active ? "published" : "draft"]}>{key.active ? "Active" : "Off"}</span>
+          <form method="post" class="index-row-actions">
+            <input type="hidden" name="id" value={String(key.id)} />
+            <button
+              class="row-delete"
+              type="submit"
+              name="action"
+              value="delete"
+              onclick="return confirm('Delete this API key? Partners using it will lose access.');"
+            >
+              Delete
+            </button>
+          </form>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div class="empty-state">
+      <p>Create a key for partners that push content through the API.</p>
+      <a class="button sm" href={withBase("/admin/api-keys/?new=1")}>New key</a>
+    </div>
+  )}
+
+  <dialog class="cms-dialog" data-cms-dialog>
+    <div class="cms-dialog-card">
+      <header class="cms-dialog-head">
+        <div>
+          <h2>{creating || (!editing && !createdKey) ? "New API key" : "API key"}</h2>
+          {editing && <p class="meta">Prefix {editing.key_prefix}…</p>}
+        </div>
+        <a class="cms-dialog-close" href={withBase("/admin/api-keys/")} aria-label="Close">×</a>
+      </header>
+
+      {createdKey && (
+        <div class="key-reveal" data-key-reveal>
+          <div>
+            <strong>Copy this key now</strong>
+            <p>It will not be shown again.</p>
+          </div>
+          <code data-api-key>{createdKey}</code>
+          <button type="button" class="ghost sm" data-copy-key>Copy key</button>
+        </div>
+      )}
+
+      {error && <p class="error">{error}</p>}
+
+      <form method="post" class="cms-dialog-form">
+        {editingId && <input type="hidden" name="id" value={String(editingId)} />}
+        <label>
+          Name
+          <input type="text" name="name" value={formName} placeholder="Partner integration" required autofocus={openModal && !createdKey} />
+        </label>
+        <label>
+          Note
+          <textarea class="short" name="note" placeholder="Optional">{formNote}</textarea>
+        </label>
+        <fieldset class="region-picks">
+          <legend>Regions this key can use</legend>
+          {REGIONS.map((region) => (
+            <label class="region-pick">
+              <input type="checkbox" name="regions" value={region.id} checked={formRegions.includes(region.id)} />
+              <span>
+                <b>{region.label}</b>
+                <small>{region.base || "/"}</small>
+              </span>
+            </label>
+          ))}
+          <span class="hint">Leave all unticked to allow every region. A limited key only sees and changes content in its regions.</span>
+        </fieldset>
+        {editing && (
+          <label class="check key-toggle">
+            <input type="checkbox" name="active" checked={formActive} />
+            <span>
+              <strong>Active</strong>
+              <span class="hint">Off rejects API calls immediately.</span>
+            </span>
+          </label>
+        )}
+        <div class="cms-dialog-actions">
+          <button type="submit" name="action" value="save">{creating || !editing ? "Create key" : "Save"}</button>
+          <a class="button ghost" href={withBase("/admin/api-keys/")}>Close</a>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script define:vars={{ openModal }}>
+    const dialog = document.querySelector("[data-cms-dialog]");
+    if (openModal && dialog instanceof HTMLDialogElement) dialog.showModal();
+    dialog?.addEventListener("click", (event) => {
+      if (event.target === dialog) window.location.href = dialog.querySelector(".cms-dialog-close")?.getAttribute("href") || ".";
+    });
+
+    const button = document.querySelector("[data-copy-key]");
+    const code = document.querySelector("[data-api-key]");
+    button?.addEventListener("click", async () => {
+      const value = code?.textContent?.trim();
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        button.textContent = "Copied";
+        window.setTimeout(() => {
+          button.textContent = "Copy key";
+        }, 1600);
+      } catch {
+        window.alert("Could not copy. Select the key and copy it manually.");
+      }
+    });
+  </script>
+</Shell>

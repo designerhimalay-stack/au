@@ -1,0 +1,314 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { hashPassword } from "@/cms/auth";
+import {
+  countAdmins,
+  deleteUser,
+  displayName,
+  insertUser,
+  listUsers,
+  releaseMedia,
+  updateUser,
+  userByEmail,
+  userById,
+  type Role,
+} from "@/cms/db";
+import { cleanRegions, REGIONS, regionMeta, type RegionId } from "@/cms/regions";
+import { currentUser } from "@/cms/session";
+import { cleanText } from "@/cms/text";
+import { readImage } from "@/cms/upload";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+if (user.role !== "admin") return Astro.redirect(withBase("/admin/"));
+
+const query = Astro.url.searchParams;
+let error = "";
+let email = "";
+let firstName = "";
+let lastName = "";
+let bio = "";
+let role: Role = "contributor";
+let imageId: number | null = null;
+let regions: RegionId[] = [];
+let editingId: number | null = null;
+let creating = false;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "save");
+  const idRaw = Number(form.get("id"));
+  editingId = Number.isInteger(idRaw) && idRaw > 0 ? idRaw : null;
+  creating = !editingId && action === "save";
+
+  const record = editingId ? await userById(editingId) : undefined;
+  if (editingId && !record) return new Response(null, { status: 404 });
+  if (record?.id === user.id) {
+    return Astro.redirect(withBase("/admin/users/?profile=1"));
+  }
+
+  imageId = record?.image_id ?? null;
+
+  if (action === "delete" && record && record.id !== user.id) {
+    if (record.role === "admin" && (await countAdmins()) < 2) {
+      error = "Keep at least one admin.";
+      editingId = null;
+      creating = false;
+    } else {
+      await deleteUser(record.id);
+      await releaseMedia(record.image_id);
+      return Astro.redirect(withBase("/admin/users/?ok=Deleted"));
+    }
+  } else if (action !== "delete") {
+    email = String(form.get("email") ?? "").trim().toLowerCase();
+    firstName = cleanText(String(form.get("first_name") ?? "")).trim();
+    lastName = cleanText(String(form.get("last_name") ?? "")).trim();
+    bio = cleanText(String(form.get("bio") ?? "")).trim();
+    role = form.get("role") === "admin" ? "admin" : "contributor";
+    regions = cleanRegions(form.getAll("regions"));
+    const password = String(form.get("password") ?? "");
+    let retire: number | null = null;
+
+    const image = await readImage(form.get("image"));
+    if ("error" in image) error = image.error;
+    else if ("id" in image) {
+      if (imageId && imageId !== image.id) retire = imageId;
+      imageId = image.id;
+    } else if (form.get("remove_image") === "1") {
+      retire = imageId;
+      imageId = null;
+    }
+
+    if (!error && !firstName) error = "Add a first name.";
+    if (!error && !lastName) error = "Add a last name.";
+    if (!error && !email.includes("@")) error = "Add an email.";
+    if (!error && creating && password.length < 8) error = "Use a password of at least 8 characters.";
+    if (!error && password && password.length < 8) error = "Use a password of at least 8 characters.";
+    if (!error && role === "contributor" && !regions.length) error = "Pick at least one region for a contributor.";
+    if (!error && record?.role === "admin" && role !== "admin" && (await countAdmins()) < 2) {
+      error = "Keep at least one admin.";
+    }
+    const clash = !error ? await userByEmail(email) : undefined;
+    if (clash && clash.id !== record?.id) error = "That email is already used.";
+
+    if (!error) {
+      const input = {
+        email,
+        role,
+        firstName,
+        lastName,
+        bio,
+        imageId,
+        regions: role === "admin" ? [] : regions,
+        passwordHash: password ? hashPassword(password) : undefined,
+      };
+      if (creating) {
+        await insertUser({ ...input, passwordHash: hashPassword(password) });
+        return Astro.redirect(withBase("/admin/users/?ok=Created"));
+      }
+      if (record) {
+        await updateUser(record.id, input);
+        await releaseMedia(retire);
+        return Astro.redirect(withBase("/admin/users/?ok=Saved"));
+      }
+    }
+  }
+} else {
+  creating = query.get("new") === "1";
+  const editRaw = Number(query.get("edit"));
+  if (Number.isInteger(editRaw) && editRaw > 0) {
+    if (editRaw === user.id) return Astro.redirect(withBase("/admin/users/?profile=1"));
+    editingId = editRaw;
+    const record = await userById(editRaw);
+    if (record) {
+      email = record.email;
+      firstName = record.first_name;
+      lastName = record.last_name;
+      bio = record.bio;
+      role = record.role;
+      imageId = record.image_id;
+      regions = record.regions;
+    } else {
+      editingId = null;
+    }
+  }
+}
+
+const people = await listUsers();
+const editing = editingId ? await userById(editingId) : undefined;
+const openModal = creating || Boolean(editing) || (Boolean(error) && (creating || Boolean(editingId)));
+const flash = query.get("ok") || "";
+const heading = creating || !editing ? "New user" : displayName(editing);
+const initials = (creating || !editing
+  ? "AC"
+  : displayName(editing)
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("")) || "AC";
+---
+
+<Shell title="Users" user={user}>
+  <div class="page-head">
+    <div>
+      <h1>Users</h1>
+      <p class="lede">Admins manage every region. Contributors only see and edit content for the regions you assign. Each profile’s photo, name and bio become the blog byline.</p>
+    </div>
+    <a class="button sm" href={withBase("/admin/users/?new=1")}>New user</a>
+  </div>
+
+  {flash && <p class="ok">{flash}.</p>}
+  {error && !openModal && <p class="error">{error}</p>}
+
+  <div class="index users-index">
+    <div class="index-cols users-cols">
+      <span class="index-cols-main">User</span>
+      <span>Role</span>
+      <span class="sr">Actions</span>
+    </div>
+    {people.map((person) => (
+      <div class="index-row users-row">
+        <a
+          class="index-main who"
+          href={person.id === user.id ? withBase("/admin/users/?profile=1") : withBase(`/admin/users/?edit=${person.id}`)}
+        >
+          {person.image_id ? <img src={withBase(`/media/${person.image_id}`)} alt="" /> : <span class="avatar" />}
+          <span>
+            <strong>{displayName(person)}</strong>
+            <span class="meta">{person.email}</span>
+            <span class="rg-list">
+              {person.role === "admin" ? (
+                <span class="rg all">All regions</span>
+              ) : person.regions.length ? (
+                person.regions.map((region) => <span class="rg" title={regionMeta(region).label}>{regionMeta(region).code}</span>)
+              ) : (
+                <span class="rg off">No regions</span>
+              )}
+            </span>
+          </span>
+        </a>
+        <span class:list={["pill", person.role]}>{person.role}</span>
+        {person.id !== user.id ? (
+          <form method="post" class="index-row-actions">
+            <input type="hidden" name="id" value={String(person.id)} />
+            <button
+              class="row-delete"
+              type="submit"
+              name="action"
+              value="delete"
+              onclick="return confirm('Delete this user?');"
+            >
+              Delete
+            </button>
+          </form>
+        ) : (
+          <span class="index-row-actions" aria-hidden="true"></span>
+        )}
+      </div>
+    ))}
+  </div>
+
+  <dialog class="cms-dialog cms-dialog-user" data-cms-dialog>
+    <form class="cms-dialog-card" method="post" enctype="multipart/form-data" data-preview-frame>
+      <header class="cms-dialog-head cms-dialog-user-head">
+        <div class="cms-dialog-identity" data-media-slot>
+          <img
+            class="cms-dialog-photo"
+            data-preview
+            src={imageId ? withBase(`/media/${imageId}`) : undefined}
+            alt=""
+            hidden={!imageId}
+          />
+          <span class="cms-dialog-photo empty" data-preview-empty hidden={Boolean(imageId)}>{initials}</span>
+          <button type="button" class="media-clear" data-clear-media aria-label="Remove photo" hidden={!imageId}>×</button>
+          <input type="hidden" name="remove_image" value="" data-remove-flag />
+        </div>
+        <div class="cms-dialog-identity-text">
+          <h2>{heading}</h2>
+          <p class="meta">{creating || !editing ? "Photo, name and bio become the blog byline." : editing.email}</p>
+          <span class="file-btn sm">
+            {imageId ? "Replace photo" : "Add photo"}
+            <input data-avatar-crop data-file-preview type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
+          </span>
+        </div>
+        <a class="cms-dialog-close" href={withBase("/admin/users/")} aria-label="Close">×</a>
+      </header>
+
+      {error && <p class="error">{error}</p>}
+      {editingId && <input type="hidden" name="id" value={String(editingId)} />}
+
+      <div class="cms-dialog-grid">
+        <label>
+          First name
+          <input type="text" name="first_name" value={firstName} required autofocus={openModal} />
+        </label>
+        <label>
+          Last name
+          <input type="text" name="last_name" value={lastName} required />
+        </label>
+      </div>
+      <label>
+        Email
+        <input type="email" name="email" value={email} required />
+      </label>
+      <label>
+        Bio
+        <textarea class="short" name="bio" placeholder="Shown under their name on articles they author.">{bio}</textarea>
+      </label>
+      <div class="cms-dialog-grid">
+        <label>
+          Role
+          <select name="role">
+            <option value="contributor" selected={role === "contributor"}>Contributor</option>
+            <option value="admin" selected={role === "admin"}>Admin</option>
+          </select>
+        </label>
+        <label>
+          {creating ? "Password" : "New password"}
+          <input type="password" name="password" autocomplete="new-password" required={creating} />
+          {!creating && <span class="hint">Leave blank to keep the current password.</span>}
+        </label>
+      </div>
+
+      <fieldset class="region-picks" data-user-regions>
+        <legend>Regions this person manages</legend>
+        {REGIONS.map((region) => (
+          <label class="region-pick">
+            <input type="checkbox" name="regions" value={region.id} checked={regions.includes(region.id)} />
+            <span>
+              <b>{region.label}</b>
+              <small>{region.base || "/"}</small>
+            </span>
+          </label>
+        ))}
+        <span class="hint">Admins always have every region. Contributors can only create, edit and publish for the ticked regions.</span>
+      </fieldset>
+
+      <div class="cms-dialog-actions">
+        <button type="submit" name="action" value="save">{creating || !editing ? "Create user" : "Save"}</button>
+        <a class="button ghost" href={withBase("/admin/users/")}>Cancel</a>
+      </div>
+    </form>
+  </dialog>
+
+  <script define:vars={{ openModal }}>
+    const dialog = document.querySelector("[data-cms-dialog]");
+    const roleSelect = dialog?.querySelector('select[name="role"]');
+    const regionBox = dialog?.querySelector("[data-user-regions]");
+    const syncRegions = () => {
+      if (roleSelect instanceof HTMLSelectElement && regionBox instanceof HTMLElement) {
+        regionBox.hidden = roleSelect.value === "admin";
+      }
+    };
+    roleSelect?.addEventListener("change", syncRegions);
+    syncRegions();
+    if (openModal && dialog instanceof HTMLDialogElement) dialog.showModal();
+    dialog?.addEventListener("click", (event) => {
+      if (event.target === dialog) window.location.href = dialog.querySelector(".cms-dialog-close")?.getAttribute("href") || ".";
+    });
+  </script>
+</Shell>

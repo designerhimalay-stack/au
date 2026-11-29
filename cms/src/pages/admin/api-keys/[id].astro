@@ -1,0 +1,16 @@
+---
+export const prerender = false;
+
+import { withBase } from "@/lib/paths";
+import { currentUser } from "@/cms/session";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+if (user.role !== "admin") return Astro.redirect(withBase("/admin/"));
+
+const idParam = Astro.params.id ?? "";
+if (idParam === "new") return Astro.redirect(withBase("/admin/api-keys/?new=1"));
+const id = Number(idParam);
+if (!Number.isInteger(id) || id < 1) return new Response(null, { status: 404 });
+return Astro.redirect(withBase(`/admin/api-keys/?edit=${id}`));
+---

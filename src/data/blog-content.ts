@@ -17,12 +17,24 @@ export type PostContent = {
 };
 
 import { REGION } from "@/brand/regions";
+import { CMS_POSTS } from "./cms";
 import { toAuTerms } from "../../tools/region/au-terms.mjs";
 
 const files = import.meta.glob<PostContent>("./blog/posts/*.json", { eager: true, import: "default" });
 /** The AU build's trade terms, applied to the imported text (see src/data/blog.ts). */
 const au = (s: string): string => (REGION.id === "au" ? toAuTerms(s) : s);
 
-export const POST_CONTENT: Record<string, PostContent> = Object.fromEntries(
+const imported: Record<string, PostContent> = Object.fromEntries(
   Object.values(files).map((p) => [p.slug, { ...p, excerpt: au(p.excerpt), html: au(p.html), toc: p.toc.map((t) => ({ ...t, text: au(t.text) })), faqs: p.faqs.map((f) => ({ q: au(f.q), a: au(f.a) })) }]),
 );
+
+/** Posts written in the admin carry their own text, so the regional spelling pass does not apply. */
+export const POST_CONTENT: Record<string, PostContent> = {
+  ...imported,
+  ...Object.fromEntries(
+    CMS_POSTS.map((p): [string, PostContent] => [
+      p.slug,
+      { slug: p.slug, source: "", title: p.title, date: p.date, modified: p.modified, excerpt: p.excerpt, words: p.words, minutes: p.minutes, toc: p.toc, faqs: p.faqs, html: p.html },
+    ]),
+  ),
+};

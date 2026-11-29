@@ -1,0 +1,371 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { currentScope } from "@/cms/access";
+import { countEntries, countsByRegion, databaseUrl, displayName, publishedInRange } from "@/cms/db";
+import { REGIONS, regionMeta } from "@/cms/regions";
+import {
+  buildPublishSeries,
+  defaultRange,
+  KIND_COLOR,
+  KIND_LABEL,
+  KINDS,
+  parseFrequency,
+  parseIsoDate,
+  type Frequency,
+} from "@/cms/publish-stats";
+import { currentUser } from "@/cms/session";
+
+if (!databaseUrl()) {
+  return Astro.redirect(withBase("/admin/login/"));
+}
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const defaults = defaultRange();
+let from = parseIsoDate(Astro.url.searchParams.get("from")) || defaults.from;
+let to = parseIsoDate(Astro.url.searchParams.get("to")) || defaults.to;
+if (from > to) [from, to] = [to, from];
+const frequency: Frequency = parseFrequency(Astro.url.searchParams.get("freq"));
+
+const scope = currentScope(Astro.cookies, user);
+const scopeNote = scope.selected ? regionMeta(scope.selected).label : scope.allowed.length > 1 ? "all your regions" : "your region";
+const rows = await publishedInRange(from, to, user.role === "admin" && !scope.selected ? null : scope.regions);
+const stats = buildPublishSeries(rows, from, to, frequency);
+const allTime = await countEntries(user.role === "admin" && !scope.selected ? null : scope.regions);
+const perRegion = await countsByRegion();
+const regionTotal = (region: string, status: string) =>
+  perRegion.filter((row) => row.region === region && row.status === status).reduce((sum, row) => sum + row.n, 0);
+const visibleRegions = REGIONS.filter((region) => scope.allowed.includes(region.id));
+const allCount = (kind: string) => allTime.find((row) => row.kind === kind)?.n ?? 0;
+const named = displayName(user);
+
+const chartPayload = {
+  labels: stats.labels,
+  series: stats.series,
+  colors: KIND_COLOR,
+  labelsByKind: KIND_LABEL,
+};
+
+const freqOptions: { value: Frequency; label: string }[] = [
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+];
+---
+
+<Shell title="Dashboard" user={user}>
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="lede">Signed in as {named}. Showing <strong>{scopeNote}</strong>. Published entries go live on each country site after you publish; drafts and deactivated items stay here.</p>
+    </div>
+  </div>
+  {(!user.bio || !user.image_id) && (
+    <p class="error">
+      Your profile is missing {user.image_id ? "" : "a photo"}{!user.image_id && !user.bio ? " and " : ""}{user.bio ? "" : "a bio"}.
+      Blog bylines use the photo, name and bio on <a href={withBase("/admin/?profile=1")}>your profile</a>.
+    </p>
+  )}
+
+  <section class="region-grid" aria-label="Regions">
+    {visibleRegions.map((region) => (
+      <a
+        class:list={["region-card", { current: scope.selected === region.id }]}
+        href={withBase(`/admin/scope?region=${region.id}&next=${encodeURIComponent("/admin/")}`)}
+      >
+        <span class="region-card-head">
+          <img src={`/images/flags/${region.flag}.svg`} alt="" width="20" height="14" />
+          <b>{region.label}</b>
+          <code>{region.base || "/"}</code>
+        </span>
+        <span class="region-card-nums">
+          <span><strong>{regionTotal(region.id, "published")}</strong> published</span>
+          <span><strong>{regionTotal(region.id, "draft")}</strong> drafts</span>
+        </span>
+      </a>
+    ))}
+  </section>
+
+  <form class="dash-filters" method="get" action={withBase("/admin/")}>
+    <div class="dash-filters-row">
+      <label>
+        <span>From</span>
+        <input type="date" name="from" value={from} required />
+      </label>
+      <label>
+        <span>To</span>
+        <input type="date" name="to" value={to} required />
+      </label>
+      <fieldset class="dash-freq">
+        <legend>Frequency</legend>
+        {freqOptions.map((opt) => (
+          <label class:list={[{ on: frequency === opt.value }]}>
+            <input type="radio" name="freq" value={opt.value} checked={frequency === opt.value} />
+            {opt.label}
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit" class="button sm">Apply</button>
+    </div>
+    <p class="dash-range-note">
+      Showing published content from <strong>{from}</strong> to <strong>{to}</strong>
+      ({frequency}).
+    </p>
+  </form>
+
+  <div class="cards dash-counts">
+    <div class="card static">
+      <span>Total published</span>
+      <strong>{stats.totals.all}</strong>
+      <em>In selected dates</em>
+    </div>
+    {KINDS.map((kind) => (
+      <a class="card" href={withBase(`/admin/content/${kind}/`)}>
+        <span>{KIND_LABEL[kind]}</span>
+        <strong style={`color:${KIND_COLOR[kind]}`}>{stats.totals[kind]}</strong>
+        <em>{allCount(kind)} all time · Manage →</em>
+      </a>
+    ))}
+  </div>
+
+  <section class="dash-chart surface" aria-labelledby="dash-chart-title">
+    <div class="dash-chart-head">
+      <div>
+        <h2 id="dash-chart-title">Publishing over time</h2>
+        <p class="lede">
+          Count of published blog posts, white papers and events by {frequency} bucket.
+          {stats.totals.all > 0 ? " Hover a point for values; click a legend item to show or hide it." : ""}
+        </p>
+      </div>
+      {stats.totals.all > 0 && (
+        <div class="dash-legend" data-publish-toggles role="group" aria-label="Toggle content types on the chart">
+          {KINDS.map((kind) => (
+            <button
+              type="button"
+              class="dash-legend-btn on"
+              data-kind={kind}
+              style={`--dash-kind:${KIND_COLOR[kind]}`}
+              aria-pressed="true"
+            >
+              <i aria-hidden="true" />
+              {KIND_LABEL[kind]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+    {stats.totals.all === 0 ? (
+      <p class="dash-empty">No published content in this date range.</p>
+    ) : (
+      <div class="dash-chart-frame" data-publish-chart-wrap>
+        <canvas data-publish-chart width="960" height="320" aria-label="Line chart of published content"></canvas>
+        <div class="dash-tooltip" data-publish-tooltip hidden></div>
+      </div>
+    )}
+  </section>
+</Shell>
+
+<script define:vars={{ chartPayload }}>
+  const form = document.querySelector(".dash-filters");
+  if (form instanceof HTMLFormElement) {
+    form.querySelectorAll('input[name="freq"]').forEach((input) => {
+      input.addEventListener("change", () => form.requestSubmit());
+    });
+  }
+
+  const canvas = document.querySelector("[data-publish-chart]");
+  const wrap = document.querySelector("[data-publish-chart-wrap]");
+  const tip = document.querySelector("[data-publish-tooltip]");
+  const toggles = document.querySelector("[data-publish-toggles]");
+  if (!(canvas instanceof HTMLCanvasElement) || !(wrap instanceof HTMLElement) || !(tip instanceof HTMLElement)) {
+    /* no chart */
+  } else {
+    const payload = chartPayload;
+    const labels = payload.labels || [];
+    const kinds = ["blog", "whitepaper", "event"];
+    const visible = { blog: true, whitepaper: true, event: true };
+    const pad = { top: 18, right: 16, bottom: 42, left: 40 };
+    const cssH = 320;
+    let cssW = wrap.clientWidth || 960;
+    let hoverIndex = -1;
+    const ctx = canvas.getContext("2d");
+
+    const xAt = (i) => pad.left + (labels.length <= 1 ? (cssW - pad.left - pad.right) / 2 : (i / (labels.length - 1)) * (cssW - pad.left - pad.right));
+    const activeKinds = () => kinds.filter((k) => visible[k]);
+
+    const maxValue = () => {
+      let max = 1;
+      for (const kind of activeKinds()) {
+        for (const n of payload.series[kind] || []) max = Math.max(max, n);
+      }
+      return max;
+    };
+
+    /** Whole-number Y ticks so small counts never label the same integer twice. */
+    const integerTicks = (max) => {
+      const top = Math.max(1, Math.ceil(max));
+      const step = top <= 4 ? 1 : top <= 10 ? 2 : Math.ceil(top / 4);
+      const ticks = [];
+      for (let v = 0; v < top; v += step) ticks.push(v);
+      if (ticks[ticks.length - 1] !== top) ticks.push(top);
+      return { top, ticks };
+    };
+
+    const draw = () => {
+      if (!ctx) return;
+      cssW = wrap.clientWidth || 960;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const plotW = cssW - pad.left - pad.right;
+      const plotH = cssH - pad.top - pad.bottom;
+      const { top, ticks } = integerTicks(maxValue());
+      const yAt = (v) => pad.top + plotH - (v / top) * plotH;
+
+      ctx.clearRect(0, 0, cssW, cssH);
+      ctx.strokeStyle = "#e4e4e7";
+      ctx.fillStyle = "#a1a1aa";
+      ctx.font = "11px Inter, ui-sans-serif, system-ui, sans-serif";
+      ctx.lineWidth = 1;
+      for (const v of ticks) {
+        const yy = yAt(v);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, yy);
+        ctx.lineTo(pad.left + plotW, yy);
+        ctx.stroke();
+        ctx.fillText(String(v), 8, yy + 3);
+      }
+
+      const labelStep = Math.max(1, Math.ceil(labels.length / 8));
+      ctx.textAlign = "center";
+      labels.forEach((label, i) => {
+        if (i % labelStep !== 0 && i !== labels.length - 1) return;
+        ctx.fillText(label, xAt(i), cssH - 14);
+      });
+      ctx.textAlign = "left";
+
+      if (hoverIndex >= 0 && hoverIndex < labels.length) {
+        const hx = xAt(hoverIndex);
+        ctx.strokeStyle = "#d4d4d8";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, pad.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      for (const kind of activeKinds()) {
+        const values = payload.series[kind] || [];
+        if (!values.length) continue;
+        ctx.strokeStyle = payload.colors[kind];
+        ctx.lineWidth = 2.25;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        values.forEach((v, i) => {
+          const px = xAt(i);
+          const py = yAt(v);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.fillStyle = payload.colors[kind];
+        values.forEach((v, i) => {
+          const r = i === hoverIndex ? 5 : 3.2;
+          ctx.beginPath();
+          ctx.arc(xAt(i), yAt(v), r, 0, Math.PI * 2);
+          ctx.fill();
+          if (i === hoverIndex) {
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.strokeStyle = payload.colors[kind];
+            ctx.lineWidth = 2.25;
+          }
+        });
+      }
+    };
+
+    const showTip = (index, clientX) => {
+      const active = activeKinds();
+      if (!active.length || index < 0) {
+        tip.hidden = true;
+        return;
+      }
+      const rows = active
+        .map((kind) => {
+          const n = (payload.series[kind] || [])[index] || 0;
+          return `<div><i style="background:${payload.colors[kind]}"></i><span>${payload.labelsByKind[kind]}</span><strong>${n}</strong></div>`;
+        })
+        .join("");
+      tip.innerHTML = `<p>${labels[index]}</p>${rows}`;
+      tip.hidden = false;
+      const rect = wrap.getBoundingClientRect();
+      const tipW = tip.offsetWidth || 140;
+      let left = clientX - rect.left + 14;
+      if (left + tipW > rect.width - 8) left = clientX - rect.left - tipW - 14;
+      tip.style.left = `${Math.max(8, left)}px`;
+      tip.style.top = `16px`;
+    };
+
+    const nearestIndex = (clientX) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      if (!labels.length) return -1;
+      let best = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < labels.length; i++) {
+        const dist = Math.abs(mx - xAt(i));
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      }
+      return bestDist <= 36 ? best : -1;
+    };
+
+    canvas.addEventListener("mousemove", (event) => {
+      const next = nearestIndex(event.clientX);
+      if (next !== hoverIndex) {
+        hoverIndex = next;
+        draw();
+      }
+      if (hoverIndex >= 0) showTip(hoverIndex, event.clientX);
+      else tip.hidden = true;
+    });
+    canvas.addEventListener("mouseleave", () => {
+      hoverIndex = -1;
+      tip.hidden = true;
+      draw();
+    });
+
+    if (toggles instanceof HTMLElement) {
+      toggles.addEventListener("click", (event) => {
+        const btn = event.target instanceof Element ? event.target.closest("[data-kind]") : null;
+        if (!(btn instanceof HTMLButtonElement)) return;
+        const kind = btn.dataset.kind;
+        if (!kind || !(kind in visible)) return;
+        const on = btn.getAttribute("aria-pressed") !== "true";
+        /* Keep at least one series visible. */
+        if (!on && activeKinds().length <= 1 && visible[kind]) return;
+        visible[kind] = on;
+        btn.classList.toggle("on", on);
+        btn.classList.toggle("off", !on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        if (hoverIndex >= 0) {
+          const rect = canvas.getBoundingClientRect();
+          showTip(hoverIndex, rect.left + xAt(hoverIndex));
+        }
+        draw();
+      });
+    }
+
+    draw();
+    window.addEventListener("resize", draw);
+  }
+</script>

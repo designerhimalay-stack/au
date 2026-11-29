@@ -38,6 +38,13 @@ src/
 public/          photography, product and partner logos, flags, fonts
 ```
 
+## Admin
+
+`cms/` is a Postgres-backed admin for blog posts, white papers and events, with every item mapped to the
+country sites (US, AU, IN, UAE) it appears on, plus region-limited editors and API keys. See
+[`docs/ADMIN.md`](docs/ADMIN.md). Set `DATABASE_URL` and run `npm run build:all && npm start`; without it
+the site is fully static as before.
+
 ## Rebranding
 
 Everything brand-specific lives in one file, `src/brand/brand.ts`:

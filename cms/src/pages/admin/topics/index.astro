@@ -1,0 +1,146 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { deleteTopic, insertTopic, listTopics, topicById, topicByName, updateTopic } from "@/cms/db";
+import { currentUser } from "@/cms/session";
+import { cleanText } from "@/cms/text";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const query = Astro.url.searchParams;
+let error = "";
+let formName = "";
+let editingId: number | null = null;
+let creating = false;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "save");
+  formName = cleanText(String(form.get("name") ?? "")).trim();
+  const idRaw = Number(form.get("id"));
+  editingId = Number.isInteger(idRaw) && idRaw > 0 ? idRaw : null;
+  creating = !editingId && action === "save";
+
+  if (action === "delete" && editingId) {
+    const result = await deleteTopic(editingId);
+    if ("error" in result) {
+      error = result.error;
+      editingId = null;
+      creating = false;
+    } else {
+      return Astro.redirect(withBase("/admin/topics/?ok=Deleted"));
+    }
+  } else {
+    if (!formName) error = "Add a topic name.";
+    else {
+      const clash = await topicByName(formName);
+      if (clash && clash.id !== editingId) error = "That topic already exists.";
+      else if (editingId) {
+        await updateTopic(editingId, formName);
+        return Astro.redirect(withBase("/admin/topics/?ok=Saved"));
+      } else {
+        await insertTopic(formName);
+        return Astro.redirect(withBase("/admin/topics/?ok=Created"));
+      }
+    }
+  }
+} else {
+  creating = query.get("new") === "1";
+  const editRaw = Number(query.get("edit"));
+  if (Number.isInteger(editRaw) && editRaw > 0) {
+    editingId = editRaw;
+    const record = await topicById(editRaw);
+    if (record) formName = record.name;
+    else editingId = null;
+  }
+}
+
+const topics = await listTopics();
+const editing = editingId ? await topicById(editingId) : undefined;
+const openModal = creating || Boolean(editing) || (Boolean(error) && (creating || Boolean(editingId)));
+const flash = query.get("ok") || "";
+const listError = error && !openModal ? error : "";
+---
+
+<Shell title="Topics" user={user}>
+  <div class="page-head">
+    <div>
+      <h1>Topics</h1>
+      <p class="lede">Shared across blog posts, white papers and events.</p>
+    </div>
+    <a class="button sm" href={withBase("/admin/topics/?new=1")}>New topic</a>
+  </div>
+
+  {flash && <p class="ok">{flash}.</p>}
+  {listError && <p class="error">{listError}</p>}
+
+  {topics.length > 0 ? (
+    <div class="index topics-index">
+      <div class="index-cols topics-cols">
+        <span class="index-cols-main">Name</span>
+        <span>Slug</span>
+        <span>Entries</span>
+        <span class="sr">Actions</span>
+      </div>
+      {topics.map((topic) => (
+        <div class="index-row topics-row">
+          <a class="index-main" href={withBase(`/admin/topics/?edit=${topic.id}`)}>
+            <strong>{topic.name}</strong>
+          </a>
+          <span class="index-cell mono">/{topic.slug}/</span>
+          <span class="index-cell">{topic.entry_count === 1 ? "1 entry" : `${topic.entry_count ?? 0} entries`}</span>
+          <form method="post" class="index-row-actions">
+            <input type="hidden" name="id" value={String(topic.id)} />
+            <button
+              class="row-delete"
+              type="submit"
+              name="action"
+              value="delete"
+              onclick="return confirm('Delete this topic? Only empty topics can be removed.');"
+            >
+              Delete
+            </button>
+          </form>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div class="empty-state">
+      <p>No topics yet.</p>
+      <a class="button sm" href={withBase("/admin/topics/?new=1")}>New topic</a>
+    </div>
+  )}
+
+  <dialog class="cms-dialog" data-cms-dialog>
+    <form class="cms-dialog-card" method="post">
+      <header class="cms-dialog-head">
+        <div>
+          <h2>{creating || !editing ? "New topic" : "Edit topic"}</h2>
+          {editing && <p class="meta">/{editing.slug}/</p>}
+        </div>
+        <a class="cms-dialog-close" href={withBase("/admin/topics/")} aria-label="Close">×</a>
+      </header>
+      {error && openModal && <p class="error">{error}</p>}
+      {editingId && <input type="hidden" name="id" value={String(editingId)} />}
+      <label>
+        Name
+        <input type="text" name="name" value={formName} placeholder="e.g. Nearshore" required autofocus={openModal} />
+      </label>
+      <p class="hint">Renaming updates every blog, white paper and event that uses this topic.</p>
+      <div class="cms-dialog-actions">
+        <button type="submit" name="action" value="save">{creating || !editing ? "Create" : "Save"}</button>
+        <a class="button ghost" href={withBase("/admin/topics/")}>Cancel</a>
+      </div>
+    </form>
+  </dialog>
+  <script define:vars={{ openModal }}>
+    const dialog = document.querySelector("[data-cms-dialog]");
+    if (openModal && dialog instanceof HTMLDialogElement) dialog.showModal();
+    dialog?.addEventListener("click", (event) => {
+      if (event.target === dialog) window.location.href = dialog.querySelector(".cms-dialog-close")?.getAttribute("href") || ".";
+    });
+  </script>
+</Shell>

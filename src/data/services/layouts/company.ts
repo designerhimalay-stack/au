@@ -5,6 +5,7 @@
 // mismatched highlights, an out-of-vertical healthcare event).
 
 import { asset } from "@/brand/brand";
+import { CMS_EVENTS, CMS_PAPERS, FALLBACK_EVENT_PHOTO, FALLBACK_PAPER_COVER } from "../../cms";
 import type { Block, CompanyEvent, ServiceLayout } from "../types";
 import { COMPANY_STATS } from "./shared";
 
@@ -25,7 +26,7 @@ const EV = "/images/photos/company/events";
 /** Every event, newest first. Each has its own page (/events/<slug>/) and its own image, taken from the
  *  event's page on the live site; Convergence AI Dallas has only a 317px image there, so a conference
  *  photo stands in (client, 2026-11-20). */
-export const EVENTS: CompanyEvent[] = [
+const STATIC_EVENTS: CompanyEvent[] = [
   {
     slug: "connected-claims-usa-2026",
     name: "Connected Claims USA 2026",
@@ -78,6 +79,32 @@ export const EVENTS: CompanyEvent[] = [
     photo: { src: `${EV}/convergence-ai-dallas.jpg`, alt: "An audience watching talks under blue stage light at a technology conference", position: "50% 50%" },
   },
 ];
+
+/** Events from the admin for this region, merged with the hand-written ones (an admin event replaces one with the same slug). */
+export const EVENTS: CompanyEvent[] = [
+  ...CMS_EVENTS.map((e): CompanyEvent => ({
+    slug: e.slug,
+    name: e.name,
+    start: e.start,
+    end: e.end,
+    venue: e.venue,
+    city: e.city || e.venue,
+    text: e.text,
+    register: e.register,
+    photo: e.photo ?? { src: FALLBACK_EVENT_PHOTO, alt: e.name, position: "50% 50%" },
+  })),
+  ...STATIC_EVENTS.filter((e) => !CMS_EVENTS.some((c) => c.slug === e.slug)),
+].sort((a, b) => b.start.localeCompare(a.start));
+
+/** White papers from the admin for this region, listed ahead of the hand-written ones. */
+const CMS_PAPER_ITEMS = CMS_PAPERS.map((p) => ({
+  title: p.title,
+  topic: p.topic,
+  summary: p.summary,
+  points: p.points,
+  cover: p.cover ?? { src: FALLBACK_PAPER_COVER, alt: `Cover of ${p.title}` },
+  href: p.href ? asset(p.href) : asset("/whitepaper/"),
+}));
 
 export const COMPANY_LAYOUTS: Record<string, ServiceLayout> = {
   /* ─────────────────────────── About Us ─────────────────────────── */
@@ -279,6 +306,7 @@ export const COMPANY_LAYOUTS: Record<string, ServiceLayout> = {
         heading: "Our white papers.",
         lead: "Detailed guides you can read, share, and come back to.",
         items: [
+          ...CMS_PAPER_ITEMS,
           {
             title: "Reducing Cloud Expenditure with Cost-Effective Azure Solutions",
             topic: "Microsoft Azure",

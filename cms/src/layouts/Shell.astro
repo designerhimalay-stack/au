@@ -1,0 +1,323 @@
+---
+import "@/styles/cms.css";
+import { withBase } from "@/lib/paths";
+import { allowedRegions, currentScope } from "@/cms/access";
+import { displayName, regionStates, type UserRow } from "@/cms/db";
+import { REGIONS, regionMeta } from "@/cms/regions";
+
+interface Props {
+  title: string;
+  user: UserRow;
+}
+
+const { title, user } = Astro.props;
+const name = displayName(user);
+const initials = name
+  .split(/\s+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((part) => part[0]?.toUpperCase() || "")
+  .join("") || "AC";
+const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const href = (to: string) => withBase(to).replace(/\/+$/, "") || "/";
+const on = (to: string, exact = false) => {
+  const target = href(to);
+  return exact ? path === target : path === target || path.startsWith(`${target}/`);
+};
+const usersOn = on("/admin/users/");
+const openProfile = Astro.url.searchParams.get("profile") === "1";
+const profileSaved = Astro.url.searchParams.get("saved") === "1";
+const profileError = Astro.url.searchParams.get("profile_error") || "";
+const returnUrl = new URL(Astro.url.href);
+returnUrl.searchParams.delete("profile");
+returnUrl.searchParams.delete("saved");
+returnUrl.searchParams.delete("profile_error");
+const returnTo = `${returnUrl.pathname}${returnUrl.search}` || withBase("/admin/");
+
+const scope = currentScope(Astro.cookies, user);
+const switchable = REGIONS.filter((region) => scope.allowed.includes(region.id));
+const dirty = user.role === "admin" ? (await regionStates()).filter((row) => row.dirty) : [];
+const siteHref = scope.selected ? regionMeta(scope.selected).base + "/" : "/";
+
+const ICON = {
+  home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M7 10.5V20h10v-9.5"/>',
+  blog: '<path d="M6 4.5h9l3 3V19.5H6z"/><path d="M15 4.5V8h3.5"/><path d="M8.5 12h7M8.5 15.5h5"/>',
+  paper: '<path d="M7 3.5h7l3 3V20.5H7z"/><path d="M14 3.5V7h3"/><path d="M9.5 12h5M9.5 15.5h5"/>',
+  event: '<rect x="4" y="5.5" width="16" height="14" rx="1"/><path d="M4 9.5h16M8 3.5v4M16 3.5v4"/>',
+  topics: '<path d="M4 7h16M4 12h10M4 17h13"/>',
+  keys: '<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/><circle cx="12" cy="14" r="1.2"/>',
+  users: '<path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M4.5 19.5c.6-2.4 2.4-3.5 4.5-3.5s3.9 1.1 4.5 3.5"/><path d="M16 11a2.5 2.5 0 1 0 0-5"/><path d="M16.2 16c1.6.2 2.8 1.2 3.3 3.5"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.100-3.4 8.500c-2.400-2.400-3.400-5.200-3.400-8.500s1-6.100 3.400-8.500z"/>',
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#09090b" />
+    <title>{title} · AptaCloud admin</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="cms-app">
+      <aside class="cms-side">
+        <a class="cms-brand" href={withBase("/admin/")} aria-label="AptaCloud content">
+          <img src="/images/aptacloud-logo-header.webp" alt="AptaCloud" class="cms-logo" width="140" height="34" />
+        </a>
+        <form class="cms-scope" method="get" action={withBase("/admin/scope")}>
+          <label for="cms-scope-select">Working in</label>
+          <input type="hidden" name="next" value={`${Astro.url.pathname}${Astro.url.search}`} />
+          <select id="cms-scope-select" name="region" data-scope-select>
+            <option value="all" selected={!scope.selected}>
+              {scope.allowed.length > 1 ? "All my regions" : "My region"}
+            </option>
+            {switchable.map((region) => (
+              <option value={region.id} selected={scope.selected === region.id}>{region.label}</option>
+            ))}
+          </select>
+          <noscript><button type="submit">Go</button></noscript>
+        </form>
+        <nav class="cms-nav" aria-label="Content">
+          <p>Overview</p>
+          <a href={withBase("/admin/")} aria-current={on("/admin/", true) ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.home} />
+            Dashboard
+          </a>
+          <p>Content</p>
+          <a href={withBase("/admin/content/blog/")} aria-current={on("/admin/content/blog/") ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.blog} />
+            Blog
+          </a>
+          <a href={withBase("/admin/content/whitepaper/")} aria-current={on("/admin/content/whitepaper/") ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.paper} />
+            White papers
+          </a>
+          <a href={withBase("/admin/content/event/")} aria-current={on("/admin/content/event/") ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.event} />
+            Events
+          </a>
+          <a href={withBase("/admin/topics/")} aria-current={on("/admin/topics/") ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.topics} />
+            Topics
+          </a>
+          {user.role === "admin" && (
+            <a href={withBase("/admin/regions/")} aria-current={on("/admin/regions/") ? "page" : undefined}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.globe} />
+              Regions & publish
+              {dirty.length > 0 && <span class="cms-nav-dot" title="Unpublished changes">{dirty.length}</span>}
+            </a>
+          )}
+          <p>Account</p>
+          {user.role === "admin" && (
+            <>
+              <a href={withBase("/admin/api-keys/")} aria-current={on("/admin/api-keys/") ? "page" : undefined}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.keys} />
+                API keys
+              </a>
+              <a href={withBase("/admin/users/")} aria-current={usersOn ? "page" : undefined}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.users} />
+                Users
+              </a>
+            </>
+          )}
+        </nav>
+        <div class="cms-side-foot">
+          <button type="button" class="cms-user-chip" data-open-profile aria-haspopup="dialog">
+            <span class="cms-avatar" aria-hidden="true">{initials}</span>
+            <span class="cms-side-meta">
+              <span class="cms-who">{name}</span>
+              <span class="cms-role">{user.role}</span>
+            </span>
+          </button>
+          <form method="post" action={withBase("/admin/login/")}>
+            <input type="hidden" name="action" value="logout" />
+            <button type="submit">Log out</button>
+          </form>
+        </div>
+      </aside>
+      <div class="cms-main">
+        <header class="cms-top">
+          <p class="cms-top-title">{title}</p>
+          <span class="cms-top-actions">
+            {dirty.length > 0 && (
+              <a class="cms-pill warn" href={withBase("/admin/regions/")}>
+                {dirty.length} {dirty.length === 1 ? "region has" : "regions have"} unpublished changes
+              </a>
+            )}
+            <a href={siteHref} target="_blank" rel="noopener noreferrer">View site</a>
+          </span>
+        </header>
+        <div class="cms">
+          <slot />
+
+          <dialog class="cms-dialog cms-dialog-user" data-profile-dialog>
+            <form class="cms-dialog-card" method="post" action={withBase("/admin/users/me/")} enctype="multipart/form-data" data-preview-frame>
+              <header class="cms-dialog-head cms-dialog-user-head">
+                <div class="cms-dialog-identity" data-media-slot>
+                  <img
+                    class="cms-dialog-photo"
+                    data-preview
+                    src={user.image_id ? withBase(`/media/${user.image_id}`) : undefined}
+                    alt=""
+                    hidden={!user.image_id}
+                  />
+                  <span class="cms-dialog-photo empty" data-preview-empty hidden={Boolean(user.image_id)}>{initials}</span>
+                  <button type="button" class="media-clear" data-clear-media aria-label="Remove photo" hidden={!user.image_id}>×</button>
+                  <input type="hidden" name="remove_image" value="" data-remove-flag />
+                </div>
+                <div class="cms-dialog-identity-text">
+                  <h2>Your profile</h2>
+                  <p class="meta">Used for blog bylines.</p>
+                  <span class="file-btn sm">
+                    {user.image_id ? "Replace photo" : "Add photo"}
+                    <input data-avatar-crop data-file-preview type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
+                  </span>
+                </div>
+                <button type="button" class="cms-dialog-close" data-close-profile aria-label="Close">×</button>
+              </header>
+              {profileSaved && <p class="ok">Saved.</p>}
+              {profileError && <p class="error">{profileError}</p>}
+              <input type="hidden" name="return_to" value={returnTo} />
+              <div class="cms-dialog-grid">
+                <label>
+                  First name
+                  <input type="text" name="first_name" value={user.first_name} required />
+                </label>
+                <label>
+                  Last name
+                  <input type="text" name="last_name" value={user.last_name} required />
+                </label>
+              </div>
+              <label>
+                Email
+                <input type="email" name="email" value={user.email} required />
+              </label>
+              <label>
+                Bio
+                <textarea class="short" name="bio" placeholder="Shown under your name on articles you author.">{user.bio}</textarea>
+              </label>
+              <label>
+                New password
+                <input type="password" name="password" autocomplete="new-password" />
+                <span class="hint">Leave blank to keep the current password.</span>
+              </label>
+              <div class="cms-dialog-actions">
+                <button type="submit">Save profile</button>
+                <button type="button" class="ghost" data-close-profile>Cancel</button>
+              </div>
+            </form>
+          </dialog>
+        </div>
+        <script>
+          import { mountAvatarCrop } from "@/client/avatar-crop";
+          mountAvatarCrop();
+
+          const frames = document.querySelectorAll("[data-preview-frame]");
+          for (const frame of frames) {
+            const clear = () => {
+              const flag = frame.querySelector("[data-remove-flag]");
+              if (flag instanceof HTMLInputElement) flag.value = "1";
+              const img = frame.querySelector("[data-preview]");
+              if (img instanceof HTMLImageElement) {
+                const previous = img.dataset.objectUrl;
+                if (previous) URL.revokeObjectURL(previous);
+                delete img.dataset.objectUrl;
+                img.removeAttribute("src");
+                img.hidden = true;
+              }
+              const empty = frame.querySelector("[data-preview-empty]");
+              if (empty instanceof HTMLElement) empty.hidden = false;
+              const clearBtn = frame.querySelector("[data-clear-media]");
+              if (clearBtn instanceof HTMLElement) clearBtn.hidden = true;
+              const slot = frame.querySelector("[data-media-slot]");
+              if (slot instanceof HTMLElement) slot.hidden = true;
+              const link = frame.querySelector("[data-file-link]");
+              if (link instanceof HTMLElement) link.hidden = true;
+              const label = frame.querySelector("[data-file-btn-label]");
+              if (label) label.textContent = "Upload the paper";
+              const fileInput = frame.querySelector("[data-file-preview], [data-file-name]");
+              if (fileInput instanceof HTMLInputElement) fileInput.value = "";
+              const chosen = frame.querySelector("[data-chosen]");
+              if (chosen instanceof HTMLElement) {
+                chosen.textContent = "";
+                chosen.hidden = true;
+              }
+            };
+
+            const clearBtn = frame.querySelector("[data-clear-media]");
+            if (clearBtn instanceof HTMLElement) clearBtn.addEventListener("click", clear);
+
+            const input = frame.querySelector("[data-file-preview], [data-file-name]");
+            if (!(input instanceof HTMLInputElement) || input.hasAttribute("data-avatar-crop")) continue;
+            input.addEventListener("change", () => {
+              const file = input.files && input.files[0];
+              const flag = frame.querySelector("[data-remove-flag]");
+              if (flag instanceof HTMLInputElement) flag.value = "";
+              const chosen = frame.querySelector("[data-chosen]");
+              if (chosen instanceof HTMLElement) {
+                chosen.textContent = file ? file.name : "";
+                chosen.hidden = !file;
+              }
+              if (!file) return;
+              const clearControl = frame.querySelector("[data-clear-media]");
+              if (clearControl instanceof HTMLElement) clearControl.hidden = false;
+              const slot = frame.querySelector("[data-media-slot]");
+              if (slot instanceof HTMLElement) slot.hidden = false;
+              const nameLabel = frame.querySelector("[data-file-name-label]");
+              if (nameLabel) nameLabel.textContent = file.name;
+              const btnLabel = frame.querySelector("[data-file-btn-label]");
+              if (btnLabel) btnLabel.textContent = "Replace file";
+              const link = frame.querySelector("[data-file-link]");
+              if (link instanceof HTMLAnchorElement) link.hidden = true;
+              const img = frame.querySelector("[data-preview]");
+              if (!(img instanceof HTMLImageElement) || !file.type.startsWith("image/")) return;
+              const previous = img.dataset.objectUrl;
+              if (previous) URL.revokeObjectURL(previous);
+              const url = URL.createObjectURL(file);
+              img.dataset.objectUrl = url;
+              img.src = url;
+              img.hidden = false;
+              const empty = frame.querySelector("[data-preview-empty]");
+              if (empty instanceof HTMLElement) empty.hidden = true;
+            });
+          }
+        </script>
+        <script>
+          const scopeSelect = document.querySelector("[data-scope-select]");
+          if (scopeSelect instanceof HTMLSelectElement) {
+            scopeSelect.addEventListener("change", () => scopeSelect.form?.submit());
+          }
+        </script>
+        <script define:vars={{ openProfile }}>
+          const dialog = document.querySelector("[data-profile-dialog]");
+          const openers = document.querySelectorAll("[data-open-profile]");
+          const closers = document.querySelectorAll("[data-close-profile]");
+
+          const closeProfile = () => {
+            if (!(dialog instanceof HTMLDialogElement)) return;
+            dialog.close();
+            const url = new URL(window.location.href);
+            url.searchParams.delete("profile");
+            url.searchParams.delete("saved");
+            url.searchParams.delete("profile_error");
+            window.history.replaceState({}, "", url.pathname + url.search);
+          };
+
+          openers.forEach((el) => {
+            el.addEventListener("click", () => {
+              if (dialog instanceof HTMLDialogElement) dialog.showModal();
+            });
+          });
+          closers.forEach((el) => el.addEventListener("click", closeProfile));
+          dialog?.addEventListener("click", (event) => {
+            if (event.target === dialog) closeProfile();
+          });
+          if (openProfile && dialog instanceof HTMLDialogElement) dialog.showModal();
+        </script>
+      </div>
+    </div>
+  </body>
+</html>
