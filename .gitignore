@@ -25,3 +25,5 @@ pnpm-debug.log*
 
 # Audit tool output (screenshots, slices)
 tools/audit/out/
+
+.build/

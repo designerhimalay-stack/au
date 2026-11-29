@@ -201,7 +201,8 @@ export const REGIONS: Record<RegionId, RegionConfig> = {
   },
 };
 
-const id = (regionFile as { region: string }).region as RegionId;
+// REGION=<us|au|in|uae> overrides region.json (npm run build:all builds every region from one repo).
+const id = (process.env.REGION || (regionFile as { region: string }).region) as RegionId;
 if (!REGIONS[id]) throw new Error(`region.json: unknown region "${id}" (use us, au, in, or uae)`);
 
 /** Regions on hold (client, 2026-11-20): left out of the switcher, Global presence, and hreflang

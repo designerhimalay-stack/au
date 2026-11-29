@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 
-const DIST = "dist";
+const DIST = process.env.OUT_DIR || "dist";
 const BASE = REGION_BASE;
 const CACHE = "node_modules/.cache/aptacloud-images";
 const WIDTHS = [480, 800, 1200, 1600, 2400];

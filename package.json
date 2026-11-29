@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build && node tools/images/optimize.mjs",
+    "build:all": "node tools/build-all.mjs",
+    "start": "node tools/serve-dist.mjs",
     "preview": "astro preview",
     "lint": "astro sync && tsc --noEmit"
   },

@@ -12,6 +12,8 @@ The marketing site for **AptaCloud**, an AI-first consultancy (AI, then moderniz
 - **Repo:** https://github.com/designerhimalay-stack/au (`main` holds the source). Renamed from `aptacloud` on 2026-11-14.
 
 ### Regional sites (one codebase, four repos)
+**Single-repo build (Railway, from 2026-11-29):** `npm run build:all` builds all four regions from this one codebase into one `dist/` (US at `/`, then `/au/`, `/in/`, `/uae/`) using `REGION` / `OUT_DIR` env overrides; `npm start` serves `dist/` (`tools/serve-dist.mjs`); `railway.json` sets both commands. `region.json` is only the default for single-region `npm run build` / dev.
+
 The same code builds four sites; `region.json` in each repo picks which one. Everything regional (base path, contacts, locale, hreflang, footer badges, the Global presence cards) lives in `src/brand/regions.ts`.
 
 | Region | URL | Repo | `region.json` |

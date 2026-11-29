@@ -27,8 +27,10 @@ const hoverOnly = {
 
 // One codebase, four sites: region.json picks the region (us at the root,
 // au / in / uae under their folders). See src/brand/regions.ts.
-/** @type {{ region: "us" | "au" | "in" | "uae" }} */
-const { region } = JSON.parse(readFileSync(new URL("./region.json", import.meta.url), "utf8"));
+/** @type {"us" | "au" | "in" | "uae"} */
+const fileRegion = JSON.parse(readFileSync(new URL("./region.json", import.meta.url), "utf8")).region;
+// REGION=<us|au|in|uae> overrides region.json (used by `npm run build:all`); OUT_DIR sets the output folder.
+const region = /** @type {"us" | "au" | "in" | "uae"} */ (process.env.REGION || fileRegion);
 /** @type {Record<string, string>} */
 const BASES = { us: "/", au: "/au", in: "/in", uae: "/uae" };
 if (!(region in BASES)) throw new Error(`region.json: unknown region "${region}"`);
@@ -64,9 +66,11 @@ export default defineConfig({
   site: "https://aptacloud.com",
   base: BASES[region],
   output: "static",
+  outDir: process.env.OUT_DIR || "dist",
   redirects,
   integrations: [react()],
   vite: {
+    define: { "process.env.REGION": JSON.stringify(region) },
     plugins: [tailwindcss(), ...(region === "us" ? [usSpelling()] : []), ...(region === "au" ? [auTerms()] : [])],
     css: { postcss: { plugins: [hoverOnly] } },
   },
