@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://railway.com/railway.schema.json",
   "build": { "buildCommand": "npm run build:all" },
   "deploy": { "startCommand": "npm start" }
