@@ -6,9 +6,10 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import config from "../../astro.config.mjs";
 
 const DIST = "dist";
-const BASE = "/ac-website/";
+const BASE = `${config.base.replace(/\/$/, "")}/`;
 const CACHE = "node_modules/.cache/aptacloud-images";
 const WIDTHS = [480, 800, 1200, 1600, 2400];
 mkdirSync(CACHE, { recursive: true });

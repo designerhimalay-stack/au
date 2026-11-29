@@ -22,9 +22,14 @@ const hoverOnly = {
   },
 };
 
+// Railway serves the site from the domain root. For GitHub Pages set
+// SITE_URL=https://whizkidgrown.github.io and BASE_PATH=/ac-website at build time.
+const site = process.env.SITE_URL || "https://ac-website-production-c3eb1b43.up.railway.app";
+const base = process.env.BASE_PATH || "/";
+
 export default defineConfig({
-  site: "https://whizkidgrown.github.io",
-  base: "/ac-website",
+  site,
+  base,
   output: "static",
   integrations: [react()],
   vite: {
