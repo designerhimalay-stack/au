@@ -307,8 +307,8 @@ const INDUSTRIES: NavMenu = {
       title: "Oil & Gas",
       href: asset("/industry/oil-gas/"),
       text: "Connect well sites, pipeline maintenance, and refining operations with real-time analytics.",
-      // Major Operators is off the menu (client P0, 2026-11-20); the page stays live, unlinked.
       links: [
+        svc("Major Operators", "industry/oil-gas/major-operators"),
         svc("Drilling & Well Services", "industry/oil-gas/drilling-and-well-services"),
         svc("Pipeline Maintenance", "industry/oil-gas/pipeline-maintenance"),
         svc("Refining & Distribution", "industry/oil-gas/refining-and-distribution"),
