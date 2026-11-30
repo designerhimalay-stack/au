@@ -15,6 +15,7 @@ import { Fragment, useRef, useState, type FormEvent } from "react";
 import { BRAND, PRIMARY_CTA, whatsappHref } from "@/brand/brand";
 import { REGION } from "@/brand/regions";
 import { LEADS, track } from "@/brand/integrations";
+import { formNameFor } from "@/brand/form-names";
 import { NEXT_STEPS } from "@/data/services/shared";
 import { Reveal } from "@/components/ui/Reveal";
 import { RollingText } from "@/components/ui/RollingText";
@@ -62,11 +63,11 @@ function validate(values: Record<Field, string>): Errors {
   return errors;
 }
 
-function mailtoHref({ name, email, company, phone, message }: Record<Field, string>, topic: string) {
+function mailtoHref({ name, email, company, phone, message }: Record<Field, string>, topic: string, formName: string) {
   const who = company.trim() ? `${name.trim()} (${company.trim()})` : name.trim();
   const subject = `${topic}: ${who}`;
   const signature = [name, company, email, phone].map((v) => v.trim()).filter(Boolean).join("\n");
-  const body = `${message.trim()}\n\n${signature}`;
+  const body = `${message.trim()}\n\n${signature}\n\nForm: ${formName}`;
   return `mailto:${BRAND.contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
@@ -144,7 +145,7 @@ function RowArrow() {
   );
 }
 
-function ContactForm({ submit, submitShort, topic }: { submit: string; submitShort?: string; topic: string }) {
+function ContactForm({ submit, submitShort, topic, formName }: { submit: string; submitShort?: string; topic: string; formName: string }) {
   const [values, setValues] = useState<Record<Field, string>>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   // idle → sending → sent (CRM accepted it) | mailto (no endpoint: mail app opened) | failed
@@ -171,8 +172,8 @@ function ContactForm({ submit, submitShort, topic }: { submit: string; submitSho
       return;
     }
     if (!LEADS.endpoint) {
-      window.location.href = mailtoHref(values, topic);
-      track({ event: "generate_lead", form_topic: topic, method: "mailto" });
+      window.location.href = mailtoHref(values, topic, formName);
+      track({ event: "generate_lead", form_topic: topic, form_name: formName, method: "mailto" });
       setState("mailto");
       return;
     }
@@ -181,11 +182,11 @@ function ContactForm({ submit, submitShort, topic }: { submit: string; submitSho
     fetch(LEADS.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ ...lead, topic, page: window.location.href, region: REGION.id }),
+      body: JSON.stringify({ ...lead, "form-name": formName, topic, page: window.location.href, region: REGION.id }),
     })
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
-        track({ event: "generate_lead", form_topic: topic, method: "crm" });
+        track({ event: "generate_lead", form_topic: topic, form_name: formName, method: "crm" });
         setValues(EMPTY);
         setState("sent");
       })
@@ -193,7 +194,8 @@ function ContactForm({ submit, submitShort, topic }: { submit: string; submitSho
   };
 
   return (
-    <form className={s.form} onSubmit={onSubmit} noValidate aria-label={submit}>
+    <form className={s.form} onSubmit={onSubmit} noValidate aria-label={submit} name={formName} data-form-name={formName}>
+      <input type="hidden" name="form-name" value={formName} />
       <div className={s.fields}>
         {FIELDS.map((f) => {
           const id = `contact-${f.id}`;
@@ -280,6 +282,7 @@ export function CTA({
   submit = SUBMIT,
   submitShort,
   topic = "AI assessment request",
+  formName = formNameFor(""),
   steps = NEXT_STEPS,
 }: {
   heading?: string;
@@ -289,6 +292,8 @@ export function CTA({
   submitShort?: string;
   /** Email subject prefix, e.g. the service name. */
   topic?: string;
+  /** Reported as `form-name`; same names as the live sites (see src/brand/form-names.ts). Defaults to the home form. */
+  formName?: string;
   /** Optional "What happens next" list above the direct contacts (service pages). */
   steps?: { title: string; text: string }[];
 }) {
@@ -381,7 +386,7 @@ export function CTA({
           </aside>
 
           <div className={s.card}>
-            <ContactForm submit={submit} submitShort={submitShort} topic={topic} />
+            <ContactForm submit={submit} submitShort={submitShort} topic={topic} formName={formName} />
           </div>
         </Reveal>
       </div>

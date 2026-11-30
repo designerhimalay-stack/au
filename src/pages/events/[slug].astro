@@ -9,6 +9,7 @@ import { eventsWith } from "../../data/services/layouts/company";
 import { loadCms } from "../../data/cms-live";
 import { Events, dateRange, isPast } from "../../components/service/blocks/Events";
 import { CTA } from "../../components/site/CTA";
+import { EVENT_FORM } from "../../brand/form-names";
 import sec from "../../components/service/Section.module.css";
 import s from "../../components/blog/Article.module.css";
 import e from "../../components/blog/Event.module.css";
@@ -104,5 +105,6 @@ const jsonLd = [
     submit={PRIMARY_CTA.label}
     submitShort={PRIMARY_CTA.short}
     topic={`Event: ${ev.name}`}
+    formName={EVENT_FORM}
   />
 </Site>

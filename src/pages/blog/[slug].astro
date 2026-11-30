@@ -15,6 +15,7 @@ import { SERVICE_PAGES } from "../../data/services";
 import { Button } from "../../components/ui/Button";
 import { Posts } from "../../components/service/blocks/Posts";
 import { CTA } from "../../components/site/CTA";
+import { BLOG_POST_FORM } from "../../brand/form-names";
 import sec from "../../components/service/Section.module.css";
 import s from "../../components/blog/Article.module.css";
 
@@ -173,5 +174,5 @@ const jsonLd = [
     )
   }
 
-  <CTA client:idle heading={CONTACT.heading} lead={CONTACT.lead} submit={PRIMARY_CTA.label} submitShort={PRIMARY_CTA.short} topic={`Blog: ${post.title}`} />
+  <CTA client:idle heading={CONTACT.heading} lead={CONTACT.lead} submit={PRIMARY_CTA.label} submitShort={PRIMARY_CTA.short} topic={`Blog: ${post.title}`} formName={BLOG_POST_FORM} />
 </Site>

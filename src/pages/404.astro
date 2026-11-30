@@ -3,6 +3,7 @@
 // (the three industries and the main service areas). Kept out of search results.
 import Site from "../layouts/Site.astro";
 import { CTA } from "../components/site/CTA";
+import { formNameFor } from "../brand/form-names";
 import { asset } from "../brand/brand";
 
 const routes = [
@@ -31,7 +32,7 @@ const routes = [
       </ul>
     </div>
   </section>
-  <CTA client:idle />
+  <CTA client:idle formName={formNameFor("404")} />
 </Site>
 
 <style>

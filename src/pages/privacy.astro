@@ -3,6 +3,7 @@
 // Contact details come from the brand file.
 import Site from "../layouts/Site.astro";
 import { CTA } from "../components/site/CTA";
+import { formNameFor } from "../brand/form-names";
 import { BRAND, asset } from "../brand/brand";
 
 const { email, phones, address } = BRAND.contact;
@@ -119,7 +120,7 @@ const sections: { title: string; text?: string; items?: string[]; after?: string
       <a class="back" href={asset("/")}>Back to the home page</a>
     </div>
   </section>
-  <CTA client:idle />
+  <CTA client:idle formName={formNameFor("privacy")} />
 </Site>
 
 <style>
