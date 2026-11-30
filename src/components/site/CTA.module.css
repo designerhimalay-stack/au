@@ -413,6 +413,14 @@ a.row:hover .rowArrow {
   transform: scale(0.99);
 }
 
+.captcha {
+  min-height: 65px;
+}
+
+.captcha:empty {
+  display: none;
+}
+
 .status {
   color: var(--fg-muted);
   font-family: var(--ff-inter);

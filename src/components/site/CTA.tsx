@@ -18,6 +18,7 @@ import { LEADS, track } from "@/brand/integrations";
 import { formNameFor } from "@/brand/form-names";
 import { NEXT_STEPS } from "@/data/services/shared";
 import { Reveal } from "@/components/ui/Reveal";
+import { Turnstile, TURNSTILE_ON, type TurnstileHandle } from "./Turnstile";
 import { RollingText } from "@/components/ui/RollingText";
 import { cn } from "@/lib/utils";
 import s from "./CTA.module.css";
@@ -61,6 +62,23 @@ function validate(values: Record<Field, string>): Errors {
   if (values.phone.trim() && !PHONE_RE.test(values.phone.trim())) errors.phone = "Please enter a valid phone number.";
   if (!values.message.trim()) errors.message = "Please tell us how we can help.";
   return errors;
+}
+
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
+
+/** The visit's utm_* parameters, kept for the session so a lead from a later page still carries the campaign. */
+function utmParams(): Record<string, string> {
+  try {
+    const fresh = new URLSearchParams(window.location.search);
+    if (UTM_KEYS.some((k) => fresh.has(k))) {
+      const found = Object.fromEntries(UTM_KEYS.filter((k) => fresh.get(k)).map((k) => [k, fresh.get(k)!]));
+      sessionStorage.setItem("apta_utm", JSON.stringify(found));
+      return found;
+    }
+    return JSON.parse(sessionStorage.getItem("apta_utm") ?? "{}");
+  } catch {
+    return {};
+  }
 }
 
 function mailtoHref({ name, email, company, phone, message }: Record<Field, string>, topic: string, formName: string) {
@@ -149,9 +167,12 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
   const [values, setValues] = useState<Record<Field, string>>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   // idle → sending → sent (CRM accepted it) | mailto (no endpoint: mail app opened) | failed
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "mailto" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "mailto" | "failed" | "captcha">("idle");
   const setSent = (on: boolean) => setState(on ? "sent" : "idle");
   const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>({});
+  const honeypot = useRef<HTMLInputElement>(null);
+  const captcha = useRef<TurnstileHandle>(null);
+  const [token, setToken] = useState("");
 
   const update = (field: Field) => (e: { target: { value: string } }) => {
     const next = { ...values, [field]: e.target.value };
@@ -171,31 +192,40 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
       refs.current[first.id]?.focus();
       return;
     }
-    if (!LEADS.endpoint) {
+    if (TURNSTILE_ON && !token) {
+      setState("captcha");
+      return;
+    }
+    const viaMail = () => {
       window.location.href = mailtoHref(values, topic, formName);
       track({ event: "generate_lead", form_topic: topic, form_name: formName, method: "mailto" });
       setState("mailto");
-      return;
-    }
+    };
+    if (!LEADS.endpoint) return viaMail();
     setState("sending");
     const lead = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]));
     fetch(LEADS.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ ...lead, "form-name": formName, topic, page: window.location.href, region: REGION.id }),
+      body: JSON.stringify({ ...lead, "form-name": formName, topic, page: window.location.href, region: REGION.id, website: honeypot.current?.value ?? "", "cf-turnstile-response": token, ...utmParams() }),
     })
       .then((r) => {
+        // No lead endpoint here (static hosting) or no CRM key set yet: use the visitor's mail app.
+        if (r.status === 404 || r.status === 503) return viaMail();
+        if (r.status === 403) return setState("captcha");
         if (!r.ok) throw new Error(String(r.status));
         track({ event: "generate_lead", form_topic: topic, form_name: formName, method: "crm" });
         setValues(EMPTY);
         setState("sent");
       })
-      .catch(() => setState("failed"));
+      .catch(() => setState("failed"))
+      .finally(() => captcha.current?.reset());
   };
 
   return (
     <form className={s.form} onSubmit={onSubmit} noValidate aria-label={submit} name={formName} data-form-name={formName}>
       <input type="hidden" name="form-name" value={formName} />
+      <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className={s.srOnly} />
       <div className={s.fields}>
         {FIELDS.map((f) => {
           const id = `contact-${f.id}`;
@@ -246,6 +276,8 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
         })}
       </div>
 
+      <Turnstile ref={captcha} onToken={setToken} className={s.captcha} />
+
       <button type="submit" className={cn("roll-host", s.submit)} disabled={state === "sending"} aria-busy={state === "sending" || undefined}>
         {submitShort ? (
           <>
@@ -265,6 +297,7 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
             <a href={`mailto:${BRAND.contact.email}`}>{BRAND.contact.email}</a>.
           </>
         )}
+        {state === "captcha" && <>Please complete the verification above, then send your note again.</>}
         {state === "failed" && (
           <>
             We could not send your message just now. Please try again, or write to us at{" "}
