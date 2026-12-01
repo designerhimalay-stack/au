@@ -14,6 +14,13 @@ export const prerender = false;
 
 const BUILT = __BUILT_AT__;
 
+/* The US index is the root one: it also lists the three regional indexes, so every AU/IN/UAE URL
+   is one hop from the file robots.txt points at (the region indexes are not linked anywhere else). */
+const REGIONAL_INDEXES =
+  REGION.id === "us"
+    ? (["in", "au", "uae"] as const).map((r) => ({ loc: absoluteUrl(`/${r}/sitemap_index.xml`), lastmod: BUILT }))
+    : [];
+
 export const GET: APIRoute = async () => {
   const url = (path: string) => absoluteUrl(`${REGION.base}${path}`);
   const cms = await loadCms();
@@ -34,5 +41,6 @@ export const GET: APIRoute = async () => {
     // Only where the region has white papers, like the live sites (US only today).
     ...(papers.length ? [{ loc: url("/pprwph_white-sitemap.xml"), lastmod: BUILT }] : []),
     ...(authors.size ? [{ loc: url("/author-sitemap.xml"), lastmod: BUILT }] : []),
+    ...REGIONAL_INDEXES,
   ]);
 };

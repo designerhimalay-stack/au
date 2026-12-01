@@ -5,6 +5,7 @@
 import { notFound } from "../../lib/not-found";
 import Site from "../../layouts/Site.astro";
 import { BRAND, PRIMARY_CTA, asset } from "../../brand/brand";
+import { titledWithin } from "../../lib/seo-title";
 import { eventsWith } from "../../data/services/layouts/company";
 import { loadCms } from "../../data/cms-live";
 import { Events, dateRange, isPast } from "../../components/service/blocks/Events";
@@ -55,7 +56,7 @@ const jsonLd = [
 ];
 ---
 
-<Site title={`${ev.name} | ${BRAND.name} Events`} description={ev.text} jsonLd={jsonLd} image={ev.photo.src}>
+<Site title={titledWithin(ev.name, BRAND.name, "Events")} description={ev.text} jsonLd={jsonLd} image={ev.photo.src}>
   <section id="top" class:list={[sec.section, sec.tint, s.header]} data-theme="light">
     <div class={s.headerInner}>
       <div>

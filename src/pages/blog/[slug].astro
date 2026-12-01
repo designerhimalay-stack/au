@@ -11,6 +11,7 @@
 import { notFound } from "../../lib/not-found";
 import Site from "../../layouts/Site.astro";
 import { BRAND, PRIMARY_CTA, asset } from "../../brand/brand";
+import { titledWithin } from "../../lib/seo-title";
 import { REGION } from "../../brand/regions";
 import { siteOrigin } from "../../lib/site-url";
 import { readMinutes } from "../../lib/read-time";
@@ -136,7 +137,7 @@ const jsonLd = [
 ];
 ---
 
-<Site title={`${post.title} | ${BRAND.name} Blog`} description={body.excerpt} jsonLd={jsonLd} image={postImage(slug)}>
+<Site title={titledWithin(post.title, BRAND.name, "Blog")} description={body.excerpt} jsonLd={jsonLd} image={postImage(slug)}>
   <section id="top" class:list={[sec.section, sec.tint, s.header]} data-theme="light">
     <div class={s.headerInner}>
       <div class={s.headerCopy}>
@@ -164,7 +165,7 @@ const jsonLd = [
         </p>
       </div>
       <div class={s.cover}>
-        <img src={asset(postImage(slug))} alt="" width="1200" height="800" fetchpriority="high" />
+        <img src={asset(postImage(slug))} alt={`${post.title} cover image`} width="1200" height="800" fetchpriority="high" />
       </div>
     </div>
   </section>

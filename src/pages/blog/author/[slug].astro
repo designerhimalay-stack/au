@@ -5,6 +5,7 @@
 import { notFound } from "../../../lib/not-found";
 import Site from "../../../layouts/Site.astro";
 import { BRAND, PRIMARY_CTA, asset } from "../../../brand/brand";
+import { titledWithin } from "../../../lib/seo-title";
 import { REGION } from "../../../brand/regions";
 import { loadCms } from "../../../data/cms-live";
 import { blogWith } from "../../../data/blog";
@@ -64,7 +65,7 @@ const jsonLd = [
 ];
 ---
 
-<Site title={`Articles by ${name} | ${BRAND.name} Blog`} description={description} jsonLd={jsonLd} image={image ?? undefined}>
+<Site title={titledWithin(`Articles by ${name}`, BRAND.name, "Blog")} description={description} jsonLd={jsonLd} image={image ?? undefined}>
   <section class:list={[sec.section, sec.tint, s.header]} data-theme="light">
     <div class={s.headerInner}>
       <nav class={s.crumbs} aria-label="Breadcrumb">
