@@ -8,7 +8,7 @@ import { BRAND, asset } from "../brand/brand";
 
 const { email, phones, address } = BRAND.contact;
 
-const sections: { title: string; text?: string; items?: string[]; after?: string }[] = [
+const sections: { title: string; id?: string; text?: string; items?: string[]; after?: string }[] = [
   {
     title: "Who we are",
     text: "OTS Solutions is a global digital technology consulting company headquartered in Richardson, Texas, with offices around the world. We believe strongly in innovation and lead by providing technology solutions to real business problems, to increase quality and efficiency in processes. We are committed to giving you a good experience on our website, sharing the materials you may be interested in, answering your questions promptly, and keeping the website running without interruption. Personal data is a sensitive matter and we take your privacy seriously, so this policy sets out how we work with your personal data.",
@@ -33,6 +33,11 @@ const sections: { title: string; text?: string; items?: string[]; after?: string
       "Carry out statistical analysis",
       "Contact you if you agree to this in any of our forms",
     ],
+  },
+  {
+    title: "Cookies and similar technologies",
+    id: "cookies-and-similar-technologies",
+    text: "We do not set cookies of our own. Your cookie choice is stored only on your device, using your browser's local storage, and is never sent to our servers. Some content, like videos, comes from third parties that may set their own cookies. Choose what you allow. You can change your choice at any time from \"Cookie settings\" in the footer.",
   },
   {
     title: "How we secure your data",
@@ -93,7 +98,7 @@ const sections: { title: string; text?: string; items?: string[]; after?: string
 
       <div class="body">
         {sections.map((s) => (
-          <div class="block">
+          <div class="block" id={s.id}>
             <h2>{s.title}</h2>
             {s.text && <p>{s.text}</p>}
             {s.items && (

@@ -8,6 +8,7 @@ import { BRAND, asset, brandCssVars } from "../brand/brand";
 import { REGION, REGIONS, REGION_ORDER, SITE_ORIGIN } from "../brand/regions";
 import { ANALYTICS } from "../brand/integrations";
 import { RegionSuggest } from "../components/site/RegionSuggest";
+import CookieNotice from "../components/site/CookieNotice.astro";
 
 const gtm = ANALYTICS.gtmId;
 
@@ -115,6 +116,7 @@ const alternates = noindex
     )}
     <a href="#main" class="skip-link">Skip to content</a>
     <slot />
+    <CookieNotice />
     <RegionSuggest client:idle current={REGION.id} pagePath={pagePath} />
   </body>
 </html>

@@ -1,5 +1,5 @@
 ---
-// Footer — static Astro, ships no JavaScript. Dark:
+// Footer — static Astro, plus one small script that reopens the cookie notice. Dark:
 // a brand card (logo + tagline) | link columns over a call-to-action row, then
 // the copyright / privacy line (the giant wordmark went, client 2026-11-20). No newsletter signup:
 // there is no backend to subscribe anyone to. Phone, email, and address live in
@@ -122,7 +122,16 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
           </>
         )}
       </p>
-      <a href={asset("/privacy")} class:list={[styles.legal, styles.legalLink]}>Privacy policy</a>
+      <span class={styles.legalLinks}>
+        <a href={asset("/privacy")} class:list={[styles.legal, styles.legalLink]}>Privacy policy</a>
+        <button type="button" data-ac-cookie-settings class:list={[styles.legal, styles.legalLink]}>Cookie settings</button>
+      </span>
     </div>
   </div>
 </footer>
+
+<script>
+  import { reopenConsent } from "../../lib/consent";
+  // "Cookie settings" brings the cookie notice back so the visitor can change their choice.
+  document.querySelector("[data-ac-cookie-settings]")?.addEventListener("click", reopenConsent);
+</script>
