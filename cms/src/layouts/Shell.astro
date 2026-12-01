@@ -47,6 +47,7 @@ const ICON = {
   keys: '<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/><circle cx="12" cy="14" r="1.2"/>',
   users: '<path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M4.5 19.5c.6-2.4 2.4-3.5 4.5-3.5s3.9 1.1 4.5 3.5"/><path d="M16 11a2.5 2.5 0 1 0 0-5"/><path d="M16.2 16c1.6.2 2.8 1.2 3.3 3.5"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.100-3.4 8.500c-2.400-2.400-3.400-5.200-3.400-8.500s1-6.100 3.400-8.500z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M4.4 7.5l2 1.15M17.6 15.35l2 1.15M4.4 16.5l2-1.15M17.6 8.65l2-1.15"/>',
 };
 ---
 
@@ -109,6 +110,10 @@ const ICON = {
               <a href={withBase("/admin/users/")} aria-current={usersOn ? "page" : undefined}>
                 <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.users} />
                 Users
+              </a>
+              <a href={withBase("/admin/settings/")} aria-current={on("/admin/settings/") ? "page" : undefined}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.settings} />
+                Settings
               </a>
             </>
           )}

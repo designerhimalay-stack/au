@@ -413,6 +413,27 @@ a.row:hover .rowArrow {
   transform: scale(0.99);
 }
 
+.sending {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.spinner {
+  animation: cta-spin 0.8s linear infinite;
+  flex-shrink: 0;
+  height: 16px;
+  width: 16px;
+}
+
+.spinnerArc {
+  transform-origin: center;
+}
+
+@keyframes cta-spin {
+  to { transform: rotate(360deg); }
+}
+
 .captcha {
   min-height: 65px;
 }
@@ -508,6 +529,7 @@ a.row:hover .rowArrow {
   .row,
   .rowIcon,
   .rowArrow { transition: none; }
+  .spinner { animation: none; }
 }
 
 /* Phone tap target: 44px minimum. */

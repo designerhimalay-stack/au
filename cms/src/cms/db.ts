@@ -699,6 +699,64 @@ export const deleteTopic = async (id: number): Promise<{ ok: true } | { error: s
   return { ok: true };
 };
 
+/* ── Site settings ── */
+
+export type RegionFlags = {
+  businessEmailsOnly: boolean;
+  phoneMandatory: boolean;
+  companyNameRequired: boolean;
+  enquiryDetailMandatory: boolean;
+};
+
+const DEFAULT_REGION_FLAGS: RegionFlags = {
+  businessEmailsOnly: true,
+  phoneMandatory: true,
+  companyNameRequired: true,
+  enquiryDetailMandatory: true,
+};
+
+/** Every region's form-field rules, defaulting all four to true (on) for a region with no row yet. */
+export const siteSettings = async (): Promise<Record<RegionId, RegionFlags>> => {
+  const rows = await q<{
+    region: RegionId;
+    business_emails_only: boolean;
+    phone_mandatory: boolean;
+    company_name_required: boolean;
+    enquiry_detail_mandatory: boolean;
+  }>("SELECT region, business_emails_only, phone_mandatory, company_name_required, enquiry_detail_mandatory FROM site_settings");
+  const byRegion = new Map(
+    rows.map((row) => [
+      row.region,
+      {
+        businessEmailsOnly: row.business_emails_only,
+        phoneMandatory: row.phone_mandatory,
+        companyNameRequired: row.company_name_required,
+        enquiryDetailMandatory: row.enquiry_detail_mandatory,
+      },
+    ]),
+  );
+  return Object.fromEntries(REGION_IDS.map((id) => [id, byRegion.get(id) ?? DEFAULT_REGION_FLAGS])) as Record<RegionId, RegionFlags>;
+};
+
+export const setRegionSettings = async (region: RegionId, flags: RegionFlags): Promise<void> => {
+  await q(
+    `INSERT INTO site_settings (region, business_emails_only, phone_mandatory, company_name_required, enquiry_detail_mandatory, updated_at)
+     VALUES ($1, $2, $3, $4, $5, now())
+     ON CONFLICT (region) DO UPDATE SET
+       business_emails_only = $2,
+       phone_mandatory = $3,
+       company_name_required = $4,
+       enquiry_detail_mandatory = $5,
+       updated_at = now()`,
+    [region, flags.businessEmailsOnly, flags.phoneMandatory, flags.companyNameRequired, flags.enquiryDetailMandatory],
+  );
+  // The public site (src/data/site-settings.ts) runs in this same process and caches this
+  // region's values for up to a minute. It is a separate build with its own copy of that
+  // module, so it cannot be imported here; drop the region's entry from the same
+  // `globalThis.__aptaSettingsCache` key it reads from, so the new values apply at once.
+  (globalThis as { __aptaSettingsCache?: Map<string, unknown> }).__aptaSettingsCache?.delete(region);
+};
+
 export const resolveTopic = async (
   topicIdRaw: string,
   newName: string,

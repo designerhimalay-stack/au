@@ -93,8 +93,21 @@ createServer(async (req, res) => {
     return site.handler(req, res, notFound);
   }
   const type = TYPES[extname(file).toLowerCase()] || "application/octet-stream";
-  const cache = /[\\/]_astro[\\/]|[\\/]_opt[\\/]/.test(file) ? "public, max-age=31536000, immutable" : "public, max-age=300";
-  res.writeHead(200, { "Content-Type": type, "Cache-Control": cache });
+  const immutable = /[\\/]_astro[\\/]|[\\/]_opt[\\/]/.test(file);
+  const headers = { "Content-Type": type, "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache" };
+  if (!immutable) {
+    // Pages must always revalidate so a cached HTML page never points at a rebuild's
+    // deleted, hash-named /_astro bundle (see the "no spinner" cache bug this fixed).
+    const stat = statSync(file);
+    const etag = `"${stat.size.toString(16)}-${stat.mtimeMs.toString(16)}"`;
+    headers.ETag = etag;
+    headers["Last-Modified"] = stat.mtime.toUTCString();
+    if (req.headers["if-none-match"] === etag || req.headers["if-modified-since"] === headers["Last-Modified"]) {
+      res.writeHead(304, headers);
+      return void res.end();
+    }
+  }
+  res.writeHead(200, headers);
   if (req.method === "HEAD") return void res.end();
   createReadStream(file).pipe(res);
 }).listen(PORT, "0.0.0.0", () => {

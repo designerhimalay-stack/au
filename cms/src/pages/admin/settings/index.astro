@@ -1,0 +1,74 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { setRegionSettings, siteSettings, type RegionFlags } from "@/cms/db";
+import { REGIONS } from "@/cms/regions";
+import { currentUser } from "@/cms/session";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+if (user.role !== "admin") return Astro.redirect(withBase("/admin/"));
+
+const FORM_FIELDS: { key: keyof RegionFlags; label: string }[] = [
+  { key: "businessEmailsOnly", label: "Work email only" },
+  { key: "phoneMandatory", label: "Valid phone mandatory" },
+  { key: "companyNameRequired", label: "Company name required" },
+  { key: "enquiryDetailMandatory", label: "Enquiry detail mandatory" },
+];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  for (const region of REGIONS) {
+    const flags = Object.fromEntries(
+      FORM_FIELDS.map(({ key }) => [key, form.get(`${key}_${region.id}`) === "on"]),
+    ) as RegionFlags;
+    await setRegionSettings(region.id, flags);
+  }
+  return Astro.redirect(withBase("/admin/settings/?ok=Saved"));
+}
+
+const settings = await siteSettings();
+const flash = Astro.url.searchParams.get("ok") || "";
+---
+
+<Shell title="Settings" user={user}>
+  <div class="page-head">
+    <div>
+      <h1>Settings</h1>
+      <p class="lede">Per-region rules for the public contact forms.</p>
+    </div>
+  </div>
+
+  {flash && <p class="ok">{flash}.</p>}
+
+  <form method="post">
+    <span class="hint">
+      <b>Work email only</b>: rejects free and generic email providers (Gmail, Yahoo, and similar) and
+      disposable/temporary mail services, showing the visitor an error instead of accepting the lead.
+      <b>Valid phone mandatory</b>: the phone field becomes required, and must look like a real number.
+      <b>Company name required</b>: the company field becomes required.
+      <b>Enquiry detail mandatory</b>: the message field becomes required. All four are on by default; when off,
+      that field is optional (still validated for a plausible shape if filled in).
+    </span>
+
+    {REGIONS.map((region) => (
+      <fieldset class="region-picks">
+        <legend>
+          {region.label} <small>{region.base || "/"}</small>
+        </legend>
+        {FORM_FIELDS.map(({ key, label }) => (
+          <label class="region-pick">
+            <input type="checkbox" name={`${key}_${region.id}`} checked={settings[region.id][key]} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
+    ))}
+
+    <div class="cms-dialog-actions">
+      <button type="submit">Save</button>
+    </div>
+  </form>
+</Shell>

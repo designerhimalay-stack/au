@@ -9,6 +9,7 @@
     "start": "node tools/serve-dist.mjs",
     "preview": "astro preview",
     "lint": "astro sync && tsc --noEmit",
+    "test": "vitest run",
     "build:cms": "astro build --root cms",
     "cms:import": "node tools/cms/import-wp.mjs",
     "dev:cms": "astro dev --root cms --port 4322",
@@ -42,8 +43,9 @@
     "playwright-core": "^1.64.1",
     "sharp": "^0.35.5",
     "tailwindcss": "^4",
+    "typescript": "^5",
     "ultrahtml": "^1.7.0",
-    "typescript": "^5"
+    "vitest": "^2.1.9"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

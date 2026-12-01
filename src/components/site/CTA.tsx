@@ -3,7 +3,8 @@
 // scrolls through + muted lead; then the form card (fields below,
 // full-width white submit pill) in the right two columns and the direct
 // contacts + "Book AI workshop" in the first column. Fields: name, email address,
-// company name, phone number and "How can we help you?" (company/phone optional).
+// company name, phone number and "How can we help you?" (name and email always required;
+// company, phone, and the message are required per-region, from /api/settings.json).
 //
 // Submitting validates the required fields, then POSTs the lead to the CRM / booking
 // tool (LEADS.endpoint in src/brand/integrations.ts), shows a thank-you message, and
@@ -11,7 +12,7 @@
 // set, it falls back to opening the visitor's mail app with a pre-filled `mailto:`.
 
 import { motion, useScroll, useTransform, type MotionValue } from "@/lib/motion";
-import { Fragment, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { BRAND, PRIMARY_CTA, whatsappHref } from "@/brand/brand";
 import { REGION } from "@/brand/regions";
 import { LEADS, track } from "@/brand/integrations";
@@ -31,6 +32,9 @@ const SUBMIT = PRIMARY_CTA.label;
 
 type Field = "name" | "email" | "company" | "phone" | "message";
 type Errors = Partial<Record<Field, string>>;
+/** Which fields are required right now: name and email always, the rest following the
+    per-region toggles read from /api/settings.json. */
+type Required = Record<Field, boolean>;
 
 type FieldSpec = {
   id: Field;
@@ -38,29 +42,54 @@ type FieldSpec = {
   type?: "text" | "email" | "tel";
   autoComplete?: string;
   inputMode?: "email" | "tel";
-  required?: boolean;
   multiline?: boolean;
 };
 
-const FIELDS: FieldSpec[] = [
-  { id: "name", label: "Name", autoComplete: "name", required: true },
-  { id: "email", label: "Email address", type: "email", autoComplete: "email", inputMode: "email", required: true },
+const FIELD_DEFS: FieldSpec[] = [
+  { id: "name", label: "Name", autoComplete: "name" },
+  { id: "email", label: "Email address", type: "email", autoComplete: "email", inputMode: "email" },
   { id: "company", label: "Company name", autoComplete: "organization" },
   { id: "phone", label: "Phone number", type: "tel", autoComplete: "tel", inputMode: "tel" },
-  { id: "message", label: "Tell us what you are working on", required: true, multiline: true },
+  { id: "message", label: "Tell us what you are working on", multiline: true },
 ];
 
 const EMPTY: Record<Field, string> = { name: "", email: "", company: "", phone: "", message: "" };
+// How long the "Sending..." state stays up at minimum, so it is visible even when the
+// response comes back in well under that (a fast LAN or local dev server can resolve in
+// 20-50ms, too fast to register as a spinner rather than a flicker).
+const MIN_SENDING_MS = 700;
+// Every field required by default, matching the server's own on-by-default settings, so the
+// form matches server behavior before the /api/settings.json fetch below resolves.
+const DEFAULT_REQUIRED: Required = { name: true, email: true, company: true, phone: true, message: true };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s().-]{7,20}$/;
+// The domain list itself stays server-only; this is only shown if the server rejects an
+// address and, for some reason, does not send its own message back.
+const BUSINESS_EMAIL_FALLBACK = "Please use your work email address. Personal email providers like Gmail or Yahoo are not accepted.";
+const FIELD_ERROR_FALLBACK: Record<Field, string> = {
+  name: "Please enter your name.",
+  email: BUSINESS_EMAIL_FALLBACK,
+  company: "Please enter your company name.",
+  phone: "Please enter a valid phone number.",
+  message: "Please tell us how we can help.",
+};
 
-function validate(values: Record<Field, string>): Errors {
+type SiteFlagsResponse = {
+  businessEmailsOnly?: boolean;
+  phoneMandatory?: boolean;
+  companyNameRequired?: boolean;
+  enquiryDetailMandatory?: boolean;
+};
+
+function validate(values: Record<Field, string>, required: Required): Errors {
   const errors: Errors = {};
   if (!values.name.trim()) errors.name = "Please enter your name.";
   if (!values.email.trim()) errors.email = "Please enter your email address.";
   else if (!EMAIL_RE.test(values.email.trim())) errors.email = "Please enter a valid email address.";
-  if (values.phone.trim() && !PHONE_RE.test(values.phone.trim())) errors.phone = "Please enter a valid phone number.";
-  if (!values.message.trim()) errors.message = "Please tell us how we can help.";
+  if (required.company && !values.company.trim()) errors.company = "Please enter your company name.";
+  if (required.phone && !values.phone.trim()) errors.phone = "Please enter your phone number.";
+  else if (values.phone.trim() && !PHONE_RE.test(values.phone.trim())) errors.phone = "Please enter a valid phone number.";
+  if (required.message && !values.message.trim()) errors.message = "Please tell us how we can help.";
   return errors;
 }
 
@@ -163,6 +192,16 @@ function RowArrow() {
   );
 }
 
+/** Submit button's "sending" indicator: a spinning ring, stopped under prefers-reduced-motion. */
+function Spinner() {
+  return (
+    <svg className={s.spinner} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle className={s.spinnerTrack} cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="2.5" opacity="0.3" />
+      <circle className={s.spinnerArc} cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="14 44" />
+    </svg>
+  );
+}
+
 function ContactForm({ submit, submitShort, topic, formName }: { submit: string; submitShort?: string; topic: string; formName: string }) {
   const [values, setValues] = useState<Record<Field, string>>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -170,23 +209,57 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
   const [state, setState] = useState<"idle" | "sending" | "sent" | "mailto" | "failed" | "captcha">("idle");
   const setSent = (on: boolean) => setState(on ? "sent" : "idle");
   const refs = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>({});
-  const honeypot = useRef<HTMLInputElement>(null);
+  // Sent to the server as evidence of a real browser: a render timestamp (reject a submission
+  // too soon after) and a flag set on the first focus/input a visitor makes in any field.
+  // Replaces an earlier hidden-field honeypot, which Chrome's autofill kept finding ways to
+  // fill in, silently dropping real visitors' submissions.
+  const renderedAt = useRef(Date.now());
+  const interacted = useRef(false);
+  const markInteracted = () => {
+    interacted.current = true;
+  };
   const captcha = useRef<TurnstileHandle>(null);
   const [token, setToken] = useState("");
+  // Only booleans come from the server; the server also enforces them, so the actual
+  // domain list never has to reach the browser. Defaults match the server's on-by-default
+  // settings, so the form behaves the same before this fetch resolves.
+  const [businessEmailsOnly, setBusinessEmailsOnly] = useState(true);
+  const [required, setRequired] = useState<Required>(DEFAULT_REQUIRED);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/settings.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: SiteFlagsResponse | null) => {
+        if (cancelled || !data) return;
+        if (typeof data.businessEmailsOnly === "boolean") setBusinessEmailsOnly(data.businessEmailsOnly);
+        setRequired((prev) => ({
+          ...prev,
+          company: typeof data.companyNameRequired === "boolean" ? data.companyNameRequired : prev.company,
+          phone: typeof data.phoneMandatory === "boolean" ? data.phoneMandatory : prev.phone,
+          message: typeof data.enquiryDetailMandatory === "boolean" ? data.enquiryDetailMandatory : prev.message,
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const update = (field: Field) => (e: { target: { value: string } }) => {
+    markInteracted();
     const next = { ...values, [field]: e.target.value };
     setValues(next);
     setSent(false);
     // Once a field has shown an error, re-check it as the visitor types.
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: validate(next)[field] }));
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: validate(next, required)[field] }));
   };
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const found = validate(values);
+    const found = validate(values, required);
     setErrors(found);
-    const first = FIELDS.find((f) => found[f.id]);
+    const first = FIELD_DEFS.find((f) => found[f.id]);
     if (first) {
       setSent(false);
       refs.current[first.id]?.focus();
@@ -203,43 +276,76 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
     };
     if (!LEADS.endpoint) return viaMail();
     setState("sending");
+    const startedAt = Date.now();
+    // Keeps the spinner/disabled state up for at least MIN_SENDING_MS, so a fast response
+    // (same-LAN or local dev server) still reads as a deliberate "sending" state, not a flicker.
+    const afterMinDelay = (run: () => void): void => {
+      setTimeout(run, Math.max(0, MIN_SENDING_MS - (Date.now() - startedAt)));
+    };
     const lead = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]));
     fetch(LEADS.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ ...lead, "form-name": formName, topic, page: window.location.href, region: REGION.id, website: honeypot.current?.value ?? "", "cf-turnstile-response": token, ...utmParams() }),
+      body: JSON.stringify({
+        ...lead,
+        "form-name": formName,
+        topic,
+        page: window.location.href,
+        region: REGION.id,
+        rendered_at: renderedAt.current,
+        interacted: interacted.current ? "1" : "",
+        "cf-turnstile-response": token,
+        ...utmParams(),
+      }),
     })
       .then((r) => {
         // No lead endpoint here (static hosting) or no CRM key set yet: use the visitor's mail app.
-        if (r.status === 404 || r.status === 503) return viaMail();
-        if (r.status === 403) return setState("captcha");
+        if (r.status === 404 || r.status === 503) return afterMinDelay(viaMail);
+        if (r.status === 403) return afterMinDelay(() => setState("captcha"));
+        if (r.status === 422) {
+          return r
+            .json()
+            .catch(() => null)
+            .then((data: { field?: string; message?: string } | null) => {
+              afterMinDelay(() => {
+                const field: Field = data?.field && data.field in EMPTY ? (data.field as Field) : "email";
+                setErrors((prev) => ({ ...prev, [field]: data?.message || FIELD_ERROR_FALLBACK[field] }));
+                setState("idle");
+                refs.current[field]?.focus();
+              });
+            });
+        }
         if (!r.ok) throw new Error(String(r.status));
-        track({ event: "generate_lead", form_topic: topic, form_name: formName, method: "crm" });
-        setValues(EMPTY);
-        setState("sent");
+        afterMinDelay(() => {
+          track({ event: "generate_lead", form_topic: topic, form_name: formName, method: "crm" });
+          setValues(EMPTY);
+          setState("sent");
+        });
       })
-      .catch(() => setState("failed"))
+      .catch(() => afterMinDelay(() => setState("failed")))
       .finally(() => captcha.current?.reset());
   };
 
   return (
     <form className={s.form} onSubmit={onSubmit} noValidate aria-label={submit} name={formName} data-form-name={formName}>
       <input type="hidden" name="form-name" value={formName} />
-      <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className={s.srOnly} />
       <div className={s.fields}>
-        {FIELDS.map((f) => {
+        {FIELD_DEFS.map((f) => {
           const id = `contact-${f.id}`;
           const error = errors[f.id];
+          const isRequired = required[f.id];
+          const label = f.id === "email" && businessEmailsOnly ? "Work email address" : f.label;
           const common = {
             id,
             name: f.id,
-            placeholder: f.label,
-            required: f.required,
-            "aria-required": f.required ? true : undefined,
+            placeholder: isRequired ? `${label} *` : label,
+            required: isRequired,
+            "aria-required": isRequired ? true : undefined,
             "aria-invalid": error ? true : undefined,
             "aria-describedby": error ? `${id}-error` : undefined,
             value: values[f.id],
             onChange: update(f.id),
+            onFocus: markInteracted,
           } as const;
           return (
             <div key={f.id} className={cn(s.field, f.multiline && s.fieldWide)}>
@@ -279,7 +385,12 @@ function ContactForm({ submit, submitShort, topic, formName }: { submit: string;
       <Turnstile ref={captcha} onToken={setToken} className={s.captcha} />
 
       <button type="submit" className={cn("roll-host", s.submit)} disabled={state === "sending"} aria-busy={state === "sending" || undefined}>
-        {submitShort ? (
+        {state === "sending" ? (
+          <span className={s.sending}>
+            <Spinner />
+            <span>Sending...</span>
+          </span>
+        ) : submitShort ? (
           <>
             <RollingText text={submit} className="max-[519.98px]:!hidden" />
             <RollingText text={submitShort} className="min-[520px]:!hidden" />
