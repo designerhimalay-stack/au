@@ -5,10 +5,12 @@ import Shell from "@/layouts/Shell.astro";
 import { withBase } from "@/lib/paths";
 import { allowedRegions, canDeleteEntry, currentScope } from "@/cms/access";
 import {
+  applyBulkAuthor,
   deleteEntries,
   displayName,
   listEntries,
   listTopics,
+  listUsers,
   setEntriesStatus,
   setEntriesTopic,
   topicById,
@@ -92,6 +94,13 @@ if (Astro.request.method === "POST") {
       const n = await setEntriesTopic(section, ids, topic.id, topic.name, reachArg);
       flash = `Moved ${n} ${n === 1 ? noun : `${noun}s`} to ${topic.name}.`;
     }
+  } else if (action === "author") {
+    if (user.role !== "admin") error = "Only admins can change the author in bulk.";
+    else {
+      const result = await applyBulkAuthor(section, ids, form.get("bulk_author"), reachArg);
+      if (!result.ok) error = result.error;
+      else flash = `Set the author to ${displayName(result.author)} on ${result.count} ${result.count === 1 ? noun : `${noun}s`}.`;
+    }
   }
 
   if (!error) {
@@ -114,6 +123,7 @@ flash = flash || query.get("ok") || "";
 const scope = currentScope(Astro.cookies, user);
 const all = await listEntries(section, user.role === "admin" && !scope.selected ? null : scope.regions);
 const topics = await listTopics();
+const authors = section === "blog" && user.role === "admin" ? await listUsers() : [];
 const filtered = all
   .filter((row) => {
     if (status && row.status !== status) return false;
@@ -242,6 +252,20 @@ const ICON = {
           </select>
         </label>
         <button class="ghost sm" type="submit" name="action" value="topic">Apply topic</button>
+        {section === "blog" && user.role === "admin" && (
+          <>
+            <label>
+              <span class="sr">Author</span>
+              <select name="bulk_author">
+                <option value="">Change author…</option>
+                {authors.map((author) => (
+                  <option value={String(author.id)}>{displayName(author)}</option>
+                ))}
+              </select>
+            </label>
+            <button class="ghost sm" type="submit" name="action" value="author">Apply author</button>
+          </>
+        )}
         <button class="ghost sm" type="submit" name="action" value="activate">Activate</button>
         <button class="ghost sm" type="submit" name="action" value="deactivate">Deactivate</button>
         <button class="danger sm" type="submit" name="action" value="delete" data-bulk-delete>Delete</button>
