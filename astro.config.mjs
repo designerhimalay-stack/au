@@ -118,12 +118,21 @@ const LEGACY_US = {
   "/blog/event_listing_type/conference": "/events/",
   // The white paper has no page of its own on the new site; its list does.
   "/whitepaper/reducing-cloud-expenditure-with-cost-effective-azure-solutions": "/whitepaper/",
+  // The old blog list's numbered pages (/blog/2/ to /blog/21/, with room to spare): the
+  // new list is one page with filters (checked on the live deploy, 2026-12-02).
+  ...Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`/blog/${i + 2}`, "/blog/"])),
 };
 /** @type {Record<string, Record<string, string>>} */
 const LEGACY = {
   us: LEGACY_US,
   in: { ...LEGACY_REGIONAL, ...postRedirects(LEGACY_POSTS.in) },
-  uae: { ...LEGACY_REGIONAL, ...postRedirects(LEGACY_POSTS.uae), "/blogs/hello-world": "/blog/" },
+  uae: {
+    ...LEGACY_REGIONAL,
+    ...postRedirects(LEGACY_POSTS.uae),
+    "/blogs/hello-world": "/blog/",
+    // An India post the old UAE site carried under a cut-off slug; not imported to the UAE blog.
+    "/blogs/microsoft-dynamics-365-business-central-in-india-u": "/blog/",
+  },
 };
 const base = BASES[region].replace(/\/$/, "");
 const redirects = Object.fromEntries(Object.entries(LEGACY[region] ?? {}).map(([from, to]) => [from, `${base}${to}`]));
