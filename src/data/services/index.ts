@@ -16,6 +16,7 @@ import { REGIONAL_PAGES } from "./regional";
 import { IN_ONLY_LAYOUTS, IN_ONLY_PAGES } from "./regional/in-pages";
 import { REGION, local } from "@/brand/regions";
 import { UAE_ONLY_LAYOUTS, UAE_ONLY_PAGES } from "./regional/uae-pages";
+import { US_ONLY_LAYOUTS, US_ONLY_PAGES } from "./regional/us-pages";
 import type { Block, CategoryId, ServicePage } from "./types";
 import type { RegionalSection } from "./regional/types";
 
@@ -23,12 +24,12 @@ import { regionPhotos } from "./region-photos";
 
 // Region-only pages (e.g. India's Fabric, Business Central, Healthcare) build on their region's site only.
 export const SERVICE_PAGES: ServicePage[] = [
-  ...AI_PAGES, ...DATA_PAGES, ...APPMOD_PAGES, ...MS_PAGES, ...AZURE_PAGES, ...AWS_PAGES, ...INDUSTRY_PAGES, ...COMPANY_PAGES, ...IN_ONLY_PAGES, ...UAE_ONLY_PAGES,
+  ...AI_PAGES, ...DATA_PAGES, ...APPMOD_PAGES, ...MS_PAGES, ...AZURE_PAGES, ...AWS_PAGES, ...INDUSTRY_PAGES, ...COMPANY_PAGES, ...IN_ONLY_PAGES, ...UAE_ONLY_PAGES, ...US_ONLY_PAGES,
 ]
   .filter((p) => !p.regions || p.regions.includes(REGION.id))
   .map(regionPhotos);
 // India and the UAE share some region-only slugs, so the layouts are picked per region.
-const ALL_LAYOUTS = { ...LAYOUTS, ...local({ us: {}, in: IN_ONLY_LAYOUTS, uae: UAE_ONLY_LAYOUTS }) };
+const ALL_LAYOUTS = { ...LAYOUTS, ...local({ us: US_ONLY_LAYOUTS, au: {}, in: IN_ONLY_LAYOUTS, uae: UAE_ONLY_LAYOUTS }) };
 
 export { serviceHref } from "./href";
 
@@ -37,7 +38,8 @@ export { serviceHref } from "./href";
  *  (client P0, 2026-11-20). */
 export const isNoindex = (slug: string) => REGION.id === "in" && /^industry\/[^/]+\/[^/]+$/.test(slug);
 
-export const pagesIn = (category: CategoryId) => SERVICE_PAGES.filter((p) => p.category === category);
+/** A category's own pages (solution pages that sit under a parent page are left out). */
+export const pagesIn = (category: CategoryId) => SERVICE_PAGES.filter((p) => p.category === category && !p.parent);
 
 /** A shared page with this region's SEO, hero, and FAQ copy applied. */
 function regional(page: ServicePage): ServicePage {
@@ -75,7 +77,19 @@ export function getService(slug: string) {
   // An industry hub lists every segment page of its vertical instead.
   const group = pagesIn(page.category);
   const at = group.findIndex((p) => p.slug === slug);
-  const siblings = page.relatedCategory
+  // A solution page: its parent first, then the parent's other solution pages, then the parent's siblings.
+  const family = page.parent
+    ? [SERVICE_PAGES.find((p) => p.slug === page.parent)!, ...SERVICE_PAGES.filter((p) => p.parent === page.parent && p.slug !== slug), ...group.filter((p) => p.slug !== page.parent)]
+        .filter(Boolean)
+        .slice(0, 3)
+    : null;
+  // A page with solution pages under it lists those first.
+  const children = SERVICE_PAGES.filter((p) => p.parent === slug);
+  const siblings = family
+    ? family
+    : children.length && !page.relatedCategory
+    ? [...children, ...[1, 2, 3].map((k) => group[(at + k) % group.length])].filter((p, i, a) => p.slug !== slug && a.indexOf(p) === i).slice(0, 3)
+    : page.relatedCategory
     ? pagesIn(page.relatedCategory)
     : [1, 2, 3].map((k) => group[(at + k) % group.length]).filter((p, i, a) => p.slug !== slug && a.indexOf(p) === i);
   const relatedIn = CATEGORIES[page.relatedCategory ?? page.category];

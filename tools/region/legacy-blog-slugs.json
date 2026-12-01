@@ -1,0 +1,34 @@
+{
+    "note":  "Old WordPress post slugs per region (crawled from aptacloud.com/in/ and /uae/, 2026-12-02). The old sites served posts at /\u003cregion\u003e/blogs/\u003cslug\u003e/; the new sites serve /\u003cregion\u003e/blog/\u003cslug\u003e/ (the CMS import keeps the slug).",
+    "in":  [
+               "12-generative-ai-use-cases-mid-sized-indian-companies",
+               "5-ways-ai-can-improve-productivity-for-your-indian-business",
+               "ai-consulting-firm-vs-in-house-ai-team-roi-india",
+               "azure-migration-checklist-10-steps-for-indian-companies",
+               "azure-migration-for-indian-enterprises-a-realistic-timeline-and-cost-framework",
+               "azure-migration-vs-aws-migration-india-2026",
+               "cloud-hosting-vs-traditional-servers-india-guide",
+               "cloud-hosting-vs-traditional-servers-what-makes-more-sense-for-indian-companies",
+               "cloud-readiness-checklist-before-migrating-to-azure",
+               "from-proof-of-concept-to-production-how-to-scale-ai-the-right-way",
+               "generative-ai-consulting-services-pilot-into-production",
+               "legacy-systems-azure-ai-engaging-ai-consulting-firm-india",
+               "microsoft-dynamics-365-business-central-in-india-unlocking-business-growth",
+               "power-automate-sharepoint-streamlining-operations-for-enterprises-6aa7d8ad",
+               "power-bi-dashboard-examples-10-dashboards-mid-sized-indian-companies-use",
+               "sharepoint-vs-confluence-vs-google-drive-indian-enterprises-2026",
+               "the-top-sharepoint-adoption-mistakes-cios-see-in-enterprises-30a3871c",
+               "top-ai-consulting-companies-india-how-to-choose",
+               "what-is-ai-consulting-and-why-indian-businesses-need-it-now",
+               "what-is-ai-consulting-guide-indian-businesses",
+               "what-to-expect-during-a-sharepoint-modernization-project",
+               "what-to-expect-from-an-ai-consulting-engagement-process-timeline",
+               "why-indian-businesses-move-applications-to-azure"
+           ],
+    "uae":  [
+                "ai-strategy-roadmap-for-your-uae-business-from-idea-to-implementation",
+                "microsoft-dynamics-365-business-central-in-india-u",
+                "the-future-of-erp-why-microsoft-dynamics-365-business-central-is-leading-the-way",
+                "top-10-features-of-business-central-that-every-erp-user-should-know"
+            ]
+}

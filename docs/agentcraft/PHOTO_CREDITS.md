@@ -157,3 +157,67 @@ Every shared photo on the US build is swapped for its own (map in src/brand/us-p
 
 Each page that shared a photo with another page now has its own (public/images/photos/people/r/, Pexels by ID). AU: support-desk-2 3184461 · support-desk-3 3184467 · consult-present-2 3184328 · consult-present-3 3184317 · group-laptop-2 3184338 · group-laptop-3 3184325 · sunlit-desks-2 3184345 · sunlit-desks-3 3184358 · black-table-2 3184299 · black-table-3 3184303 · macbook-four-2 3184355 · macbook-four-3 3184309 · sunlit-meeting-2 3184298 · sunlit-meeting-3 3184302 · data-team-2 3184292 · data-team-3 3184311 · knowledge-pair-2 3184456 · knowledge-pair-3 3184370 · workshop-room-2 3184296 · workshop-room-3 3184379 · whiteboard-pair-2 3184341 · whiteboard-pair-3 3184307 · colleagues-laptop-2 3184459 · ai-laptop-prompt-2 3184381 · meeting-laptops-2 3184300 · people-robot-2 3184385 · ai-consulting-2 3184344 · appmod-team-2 3184468 · dev-desk-2 3184353 · presenter-group-2 3184322 · ops-plans-2 3184290 · ops-plans-3 3184360 · de-monitors-2 3184350 · datacentre-servers-2 17489163 · marketing-team-2 3184306 · wood-table-2 3184339 · laptops-team-2 3184352 · standing-presenter-2 3184305 · pens-meeting-2 3184315 · boardroom-2 3184321 · team-collab-2 3184314 · coder-plaid-2 3184469 · surface-call-2 3184402 · seated-team-2 3184313 · pair-macbook-2 3184318 · monitor-group-2 3184395 · chalk-brainstorm-2 3184293 · d365-implementation-2 3184285.
 US (us-photos.json, Jopwell and #WOCinTech collections): support-desk-2 2422286 · support-desk-3 2422278 · consult-present-2 1181398 · consult-present-3 1181396 · group-laptop-2 1181372 · group-laptop-3 2422281 · sunlit-desks-2 1181302 · sunlit-desks-3 2422279 · black-table-2 1181403 · black-table-3 1181408 · macbook-four-2 1181461 · macbook-four-3 1181471 · sunlit-meeting-2 1181362 · sunlit-meeting-3 2422290 · data-team-2 2422276 · data-team-3 1181307 · knowledge-pair-2 1181274 · knowledge-pair-3 1181252 · workshop-room-2 1181364 · workshop-room-3 1181394 · whiteboard-pair-2 1181345 · whiteboard-pair-3 1181475 · colleagues-laptop-2 1181450 · ai-laptop-prompt-2 1181277 · meeting-laptops-2 1181431 · people-robot-2 1181466 · ai-consulting-2 1181347 · appmod-team-2 2422293 · dev-desk-2 1181278 · presenter-group-2 2422294 · ops-plans-2 1181422 · ops-plans-3 1181303 · de-monitors-2 2422288 · datacentre-servers-2 4508748 · marketing-team-2 1181409 · wood-table-2 2422295 · laptops-team-2 2422282 · standing-presenter-2 2422284 · pens-meeting-2 1181358 · boardroom-2 1181304 · team-collab-2 1181329 · coder-plaid-2 1181410 · surface-call-2 2422280 · seated-team-2 2422277 · pair-macbook-2 1181264 · monitor-group-2 2422287 · chalk-brainstorm-2 2422283 · d365-implementation-2 1181313.
+
+## US solution pages (2026-12-01)
+
+Pexels (free licence), by photo ID. Files in `public/images/photos/us/solutions/`. Checked by dHash against every site photo: no repeats.
+
+| File | Pexels ID |
+|---|---|
+| ins-ai-hero.jpg | [7693224](https://www.pexels.com/photo/7693224/) |
+| ins-ai-banner.jpg | [7691695](https://www.pexels.com/photo/7691695/) |
+| ins-pas-hero.jpg | [7693218](https://www.pexels.com/photo/7693218/) |
+| ins-pas-banner.jpg | [7710074](https://www.pexels.com/photo/7710074/) |
+| ins-life-hero.jpg | [8439692](https://www.pexels.com/photo/8439692/) |
+| ins-life-banner.jpg | [7971722](https://www.pexels.com/photo/7971722/) |
+| mga-ai-hero.jpg | [7691663](https://www.pexels.com/photo/7691663/) |
+| mga-ai-banner.jpg | [7691671](https://www.pexels.com/photo/7691671/) |
+| mga-mod-hero.jpg | [7710043](https://www.pexels.com/photo/7710043/) |
+| mga-mod-banner.jpg | [7693239](https://www.pexels.com/photo/7693239/) |
+| tpa-ai-hero.jpg | [6870324](https://www.pexels.com/photo/6870324/) |
+| tpa-ai-banner.jpg | [7709221](https://www.pexels.com/photo/7709221/) |
+| tpa-mod-hero.jpg | [7693225](https://www.pexels.com/photo/7693225/) |
+| tpa-mod-banner.jpg | [7988082](https://www.pexels.com/photo/7988082/) |
+| ia-ai-hero.jpg | [7971718](https://www.pexels.com/photo/7971718/) |
+| ia-ai-banner.jpg | [7710046](https://www.pexels.com/photo/7710046/) |
+| ia-ams-hero.jpg | [7693241](https://www.pexels.com/photo/7693241/) |
+| ia-ams-banner.jpg | [7691677](https://www.pexels.com/photo/7691677/) |
+| og-bi-hero.jpg | [32845691](https://www.pexels.com/photo/32845691/) |
+| og-bi-banner.jpg | [32845683](https://www.pexels.com/photo/32845683/) |
+| og-eam-hero.jpg | [32845692](https://www.pexels.com/photo/32845692/) |
+| og-eam-banner.jpg | [32845695](https://www.pexels.com/photo/32845695/) |
+| drill-ai-hero.jpg | [18560234](https://www.pexels.com/photo/18560234/) |
+| drill-ai-banner.jpg | [416365](https://www.pexels.com/photo/416365/) |
+| drill-bi-hero.jpg | [255552](https://www.pexels.com/photo/255552/) |
+| drill-bi-banner.jpg | [3216911](https://www.pexels.com/photo/3216911/) |
+| pipe-ai-hero.jpg | [9389356](https://www.pexels.com/photo/9389356/) |
+| pipe-ai-banner.jpg | [4440143](https://www.pexels.com/photo/4440143/) |
+| pipe-bi-hero.jpg | [19895919](https://www.pexels.com/photo/19895919/) |
+| pipe-bi-banner.jpg | [32845687](https://www.pexels.com/photo/32845687/) |
+| refine-ai-hero.jpg | [10407689](https://www.pexels.com/photo/10407689/) |
+| refine-ai-banner.jpg | [32845690](https://www.pexels.com/photo/32845690/) |
+| refine-si-hero.jpg | [16023091](https://www.pexels.com/photo/16023091/) |
+| refine-si-banner.jpg | [32357268](https://www.pexels.com/photo/32357268/) |
+| con-d365-hero.jpg | [8278906](https://www.pexels.com/photo/8278906/) |
+| con-d365-banner.jpg | [6474478](https://www.pexels.com/photo/6474478/) |
+| con-si-hero.jpg | [8470058](https://www.pexels.com/photo/8470058/) |
+| con-si-banner.jpg | [3862384](https://www.pexels.com/photo/3862384/) |
+| eng-d365-hero.jpg | [3862363](https://www.pexels.com/photo/3862363/) |
+| eng-d365-banner.jpg | [6614746](https://www.pexels.com/photo/6614746/) |
+| eng-bi-hero.jpg | [3862379](https://www.pexels.com/photo/3862379/) |
+| eng-bi-banner.jpg | [7691694](https://www.pexels.com/photo/7691694/) |
+| field-mod-hero.jpg | [6474469](https://www.pexels.com/photo/6474469/) |
+| field-mod-banner.jpg | [7937373](https://www.pexels.com/photo/7937373/) |
+| field-si-hero.jpg | [28196491](https://www.pexels.com/photo/28196491/) |
+| field-si-banner.jpg | [3862385](https://www.pexels.com/photo/3862385/) |
+| fabric-hero.jpg | [6963944](https://www.pexels.com/photo/6963944/) |
+| fabric-banner.jpg | [7988079](https://www.pexels.com/photo/7988079/) |
+| d365-support-hero.jpg | [7504860](https://www.pexels.com/photo/7504860/) |
+| d365-support-banner.jpg | [7709259](https://www.pexels.com/photo/7709259/) |
+| sp-support-hero.jpg | [8297053](https://www.pexels.com/photo/8297053/) |
+| sp-support-banner.jpg | [7988087](https://www.pexels.com/photo/7988087/) |
+| arch-review-hero.jpg | [7710042](https://www.pexels.com/photo/7710042/) |
+| arch-review-banner.jpg | [6804595](https://www.pexels.com/photo/6804595/) |
+
+| bc-lp-hero.jpg | [8297051](https://www.pexels.com/photo/8297051/) |
+| bc-lp-banner.jpg | [7693229](https://www.pexels.com/photo/7693229/) |

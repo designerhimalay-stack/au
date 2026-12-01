@@ -55,9 +55,80 @@ const LEGACY_REGIONAL = {
   "/oil-gas": "/industry/oil-gas/",
   "/construction": "/industry/engineering-and-construction/construction/",
   "/blogs": "/blog/",
+  "/blogs/2": "/blog/",
+  "/blogs/3": "/blog/",
+};
+// The old India and UAE sites served posts at /<region>/blogs/<slug>/; the new sites
+// serve /<region>/blog/<slug>/ (the CMS import keeps each slug). One entry per old post
+// (crawled 2026-12-02), so every indexed post link lands on its article.
+const LEGACY_POSTS = JSON.parse(readFileSync(new URL("./tools/region/legacy-blog-slugs.json", import.meta.url), "utf8"));
+/** @param {string[]} slugs */
+const postRedirects = (slugs) => Object.fromEntries(slugs.map((s) => [`/blogs/${s}`, `/blog/${s}/`]));
+// The US site's old WordPress pages that have no page of their own (checked against
+// aptacloud.com's page sitemap, 2026-12-01). Pages that repeat a service go to that
+// service's page; hubs go to About or the home page; NetSuite (not offered) and the
+// industries outside the three verticals go to the home page. The segment solution
+// pages (/ai-consulting-for-insurance/ and the rest) are built: regional/us-pages.ts.
+/** @type {Record<string, string>} */
+const LEGACY_US = {
+  "/microsoft-365-consulting-usa": "/services/microsoft/microsoft-365/",
+  "/microsoft-sharepoint-usa": "/services/microsoft/sharepoint/",
+  "/managed-24x7-azure-cloud-support": "/azure-managed-services/",
+  "/capabilities": "/azure-hosting/",
+  "/capabilities/azure": "/azure-hosting/",
+  "/capabilities/aws": "/aws-managed-services/",
+  "/capabilities/google-cloud": "/azure-migration/",
+  "/services/infrastructure/cloud-hosting": "/azure-hosting/",
+  "/services/infrastructure/cloud-implementation": "/azure-implementation/",
+  "/services/infrastructure/cloud-migration": "/azure-migration/",
+  "/services/infrastructure/cloud-security": "/azure-security/",
+  "/services/infrastructure/cost-optimization": "/azure-optimization/",
+  "/services/infrastructure/managed-cloud": "/azure-managed-services/",
+  "/services": "/",
+  "/industry": "/",
+  "/company": "/about-us/",
+  "/why-choose-us": "/about-us/",
+  "/contact": "/#contact",
+  "/netsuite": "/",
+  "/netsuite/implementation": "/",
+  "/netsuite/integration": "/",
+  "/netsuite/migration": "/",
+  "/netsuite/support": "/",
+  "/netsuite/for-small-businesses": "/",
+  "/industry/banking": "/",
+  "/industry/financial-services": "/",
+  "/industry/healthcare": "/",
+  "/industry/manufacturing": "/",
+  "/industry/medical-devices": "/",
+  "/industry/pharmaceuticals": "/",
+  // Linked from inside old pages and posts but not in the sitemap (crawl of every
+  // live page, 2026-12-02).
+  "/privacy-policy": "/privacy/",
+  "/services/microsoft": "/",
+  "/services/microsoft/azure-hosting": "/azure-hosting/",
+  "/contact-us": "/#contact",
+  "/microsoft-dynamics-365": "/services/microsoft/microsoft-dynamics-365/",
+  "/industries/construction": "/industry/engineering-and-construction/construction/",
+  // Events moved from /event/<slug>/ to /events/<slug>/ (same slugs, from the admin).
+  // The 2025 healthcare conference is outside the three verticals and was not carried over.
+  "/event": "/events/",
+  "/event/connected-claims-usa-2026": "/events/connected-claims-usa-2026/",
+  "/event/insurtech-america": "/events/insurtech-america/",
+  "/event/midsize-enterprise-summit": "/events/midsize-enterprise-summit/",
+  "/event/ai-in-oil-gas": "/events/ai-in-oil-gas/",
+  "/event/convergence-ai-dallas": "/events/convergence-ai-dallas/",
+  "/event/healthcon-2025-shaping-the-future-of-healthcare-innovation": "/events/",
+  "/blog/event_listing_category/business-professional": "/events/",
+  "/blog/event_listing_type/conference": "/events/",
+  // The white paper has no page of its own on the new site; its list does.
+  "/whitepaper/reducing-cloud-expenditure-with-cost-effective-azure-solutions": "/whitepaper/",
 };
 /** @type {Record<string, Record<string, string>>} */
-const LEGACY = { in: LEGACY_REGIONAL, uae: LEGACY_REGIONAL };
+const LEGACY = {
+  us: LEGACY_US,
+  in: { ...LEGACY_REGIONAL, ...postRedirects(LEGACY_POSTS.in) },
+  uae: { ...LEGACY_REGIONAL, ...postRedirects(LEGACY_POSTS.uae), "/blogs/hello-world": "/blog/" },
+};
 const base = BASES[region].replace(/\/$/, "");
 const redirects = Object.fromEntries(Object.entries(LEGACY[region] ?? {}).map(([from, to]) => [from, `${base}${to}`]));
 

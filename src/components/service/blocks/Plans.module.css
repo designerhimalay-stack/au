@@ -1,9 +1,9 @@
-/* Plans: three equal plan cards, then the comparison table on one card. */
+/* Plans: equal plan cards (one column per plan), then the comparison table on one card. */
 
 .cards {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--plans, 3), minmax(0, 1fr));
 }
 
 .cell {
@@ -206,6 +206,8 @@
 }
 
 @media (min-width: 810px) and (max-width: 1199.98px) {
+  /* Four plans pair up two by two on tablets. */
+  .cards[data-plans="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card { padding: 22px; }
   .name { font-size: 22px; }
   .fact { flex-direction: column; gap: 2px; }

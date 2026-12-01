@@ -3,7 +3,7 @@
 // with a sticky plan header. Phones: a plan switcher above the cards' rail,
 // and the comparison shows one plan's column at a time.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
 import type { Block } from "@/data/services/types";
@@ -47,7 +47,7 @@ export function Plans({ block, cta, tone }: { block: PlansBlock; cta?: { label: 
       <div className={sec.container}>
         <SectionHead variant={block.head ?? "center"} tag={block.tag} icon={<Icon id={block.icon ?? "gauge"} />} heading={block.heading} lead={block.lead} />
 
-        <div id={`${id}-rail`} className={cn(s.cards, sec.rail, sec.stack)}>
+        <div id={`${id}-rail`} className={cn(s.cards, sec.rail, sec.stack)} data-plans={block.plans.length} style={{ "--plans": block.plans.length } as CSSProperties}>
           {block.plans.map((p, i) => (
             <Reveal key={p.name} y={28} duration={0.9} delay={i * 0.08} className={s.cell}>
               <article className={s.card}>
@@ -71,7 +71,7 @@ export function Plans({ block, cta, tone }: { block: PlansBlock; cta?: { label: 
           ))}
         </div>
         <RailHint forId={`${id}-rail`} count={block.plans.length} />
-        {/* One action for all three plans (a button per card repeated the same label). */}
+        {/* One action for all the plans (a button per card repeated the same label). */}
         {cta && (
           <Reveal y={20} duration={0.9} className={s.action}>
             <Button label={cta.label} shortLabel={cta.short} href="#contact" />

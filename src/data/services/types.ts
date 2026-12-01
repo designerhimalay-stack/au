@@ -68,6 +68,9 @@ export type ServicePage = {
   faqs: { q: string; a: string }[];
   /** Related cards come from this category instead of the page's own (an industry hub lists its segments). */
   relatedCategory?: CategoryId;
+  /** A solution page under a segment or service page (the US site's deep-dive pages): related cards
+   *  start with the parent, and category listings (hub "Keep exploring", menus) leave it out. */
+  parent?: string;
 };
 
 /** Sections whose order follows each page's live-site sequence (between the hero and the FAQ). */

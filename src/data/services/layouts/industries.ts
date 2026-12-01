@@ -8,9 +8,13 @@
 
 import type { ServiceLayout } from "../types";
 import { COMPANY_STATS } from "./shared";
-import { local } from "@/brand/regions";
+import { REGION, local } from "@/brand/regions";
 
 const I = "/images/photos/industry";
+
+/** A deep-dive card's link: the US site has a solution page per segment service (the live
+ *  aptacloud.com links); the other regions link the shared service page, or nothing. */
+const sol = (slug: string, other?: string) => (REGION.id === "us" ? slug : other);
 
 // ── Regulators and national laws by region ───────────────────────────────
 // The live pages named US regulators only. Each regional site names its own;
@@ -718,14 +722,14 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "Policy Administration Modernisation",
             text: "A modern core without a big-bang replacement.",
             icon: "layers",
-            href: "application-modernization",
+            href: sol("insurance-pas-modernization", "application-modernization"),
             points: ["Modernises the Guidewire or Duck Creek-class system your book runs on", "Replaces rigid legacy and mainframe workflows with API-first architecture", "Cuts the manual work needed to launch new products or riders", "Prepares your core system for AI underwriting and claims tools"],
           },
           {
             title: "AI Consulting",
             text: "Sharper underwriting from the data you already hold.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-for-insurance", "ai-consulting"),
             points: ["Builds risk analytics on top of your existing policy data", "Speeds underwriting decisions without adding headcount", "Makes decisions more consistent across teams and regions", "Surfaces risk signals your legacy system cannot detect"],
           },
         ],
@@ -876,14 +880,14 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "AI Consulting",
             text: "Faster answers for brokers, more consistent decisions for you.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-managing-general-agents", "ai-consulting"),
             points: ["Automates submission triage, so brokers get faster responses", "Matches risk to underwriting appetite, so fewer good risks are missed", "Extracts and classifies submission data from email and portals", "Cuts inconsistent risk evaluation across underwriting teams"],
           },
           {
             title: "Application Modernisation",
             text: "Extend the systems your program runs on today.",
             icon: "layers",
-            href: "application-modernization",
+            href: sol("modernization-managing-general-agents", "application-modernization"),
             points: ["Connects legacy policy administration through API-first architecture", "Extends current systems instead of forcing a disruptive replacement", "Unifies broker relationship data across policy workflows", "Prepares your program for AI-driven underwriting at scale"],
           },
         ],
@@ -1034,14 +1038,14 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "AI Consulting",
             text: "Faster adjudication across every carrier you serve.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-third-party-adjusters", "ai-consulting"),
             points: ["Speeds claims adjudication across several carrier clients at once", "Flags fraud patterns hidden in fragmented claims data", "Standardises risk evaluation across every claims team", "Reduces manual review time on high-volume claim files"],
           },
           {
             title: "Application Modernisation",
             text: "One connected claims environment, without a costly swap.",
             icon: "layers",
-            href: "application-modernization",
+            href: sol("modernization-third-party-adjusters", "application-modernization"),
             points: ["Unifies fragmented claims systems into one connected environment", "Extends legacy claims platforms without a costly replacement", "Enables real-time data flow between carriers and claims teams", "Builds the foundation for automated adjudication"],
           },
         ],
@@ -1189,6 +1193,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
         items: [
           {
             title: "Agency Management System Implementation",
+            href: sol("ams-implementation-independent-agents"),
             text: "The system your team uses every day, set up properly.",
             icon: "cog",
             points: ["Implements the agency management system your team uses daily", "Centralises policies, renewals, and client records in one place", "Cuts the time spent switching between disconnected tools", "Supports agencies managing many carrier relationships at once"],
@@ -1197,7 +1202,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "AI Consulting",
             text: "More selling time, and nothing slipping through the cracks.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-independent-agents", "ai-consulting"),
             points: ["Automates renewal reminders and client servicing workflows", "Frees agent time from manual data entry", "Surfaces cross-sell and retention opportunities in existing client data", "Keeps client communication and follow-up consistent"],
           },
         ],
@@ -1345,6 +1350,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
         items: [
           {
             title: "EAM and SCADA Integration",
+            href: sol("eam-and-scada-integration"),
             text: "Asset and control systems working as one, across every site.",
             icon: "link",
             points: ["Connects asset management and SCADA systems across every site", "Unifies operational data across multi-region operations", "Reduces manual reconciliation between disconnected systems", "Supports enterprise-scale visibility for national and multinational operators"],
@@ -1354,7 +1360,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             text: "One source of truth for every operating region.",
             icon: "chart",
             mark: "powerBI",
-            href: "data-visualization",
+            href: sol("data-and-bi-solutions-for-oil-and-gas", "data-visualization"),
             points: ["Turns scattered operational data into one queryable source", "Speeds field decisions with unified reporting", "Connects data across every operating region", "Builds the foundation for predictive maintenance"],
           },
         ],
@@ -1529,14 +1535,14 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             text: "Seismic, testing, and well data in one usable view.",
             icon: "chart",
             mark: "powerBI",
-            href: "data-visualization",
+            href: sol("data-and-bi-drilling-and-well-services", "data-visualization"),
             points: ["Turns scattered seismic and well-test data into a usable data lake", "Speeds field decisions with faster access to operational data", "Connects surveying, testing, and cementing data into one view", "Cuts time spent reconciling data across specialty contractors"],
           },
           {
             title: "AI Consulting",
             text: "Better well decisions before resources are committed.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-drilling-well-services", "ai-consulting"),
             points: ["Applies predictive models to well performance data", "Forecasts outcomes before field resources are committed", "Reduces guesswork in well testing and completion decisions", "Surfaces patterns across historical well data"],
           },
         ],
@@ -1727,7 +1733,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "AI Consulting",
             text: "Crews sent where the risk is, not where the schedule says.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-pipeline-maintenance", "ai-consulting"),
             points: ["Predicts corrosion and leak risk from SCADA and sensor data", "Flags integrity issues before failures happen", "Reduces unplanned inspection and repair costs", "Prioritises maintenance crews by real risk, not fixed schedules"],
           },
           {
@@ -1735,7 +1741,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             text: "One reporting layer across every pipeline segment.",
             icon: "chart",
             mark: "powerBI",
-            href: "data-visualization",
+            href: sol("data-and-bi-pipeline-maintenance", "data-visualization"),
             points: ["Unifies inspection and compression data for real-time monitoring", "Connects SCADA and operations data into one reporting layer", "Builds the data foundation for predictive integrity models", "Reduces blind spots across pipeline segments"],
           },
         ],
@@ -1913,6 +1919,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
         items: [
           {
             title: "System Integration",
+            href: sol("system-integration-solutions-for-oil-and-gas-refining-and-distribution"),
             text: "Inspection, NDT, and compliance data joined across every site.",
             icon: "link",
             points: ["Connects inspection, NDT, and compliance data across every site", "Builds one audit-ready reporting layer for regulators", "Reduces manual data reconciliation across facilities", "Supports turnaround and shutdown coordination across contractors"],
@@ -1921,7 +1928,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "AI Consulting",
             text: "Risk spotted earlier, turnarounds planned faster.",
             icon: "spark",
-            href: "ai-consulting",
+            href: sol("ai-consulting-for-oil-and-gas-refining-and-distribution", "ai-consulting"),
             points: ["Flags compliance and safety risks earlier from unified data", "Speeds turnaround scheduling with predictive insight", "Reduces manual review of inspection reports", "Surfaces risk patterns across multiple facilities"],
           },
         ],
@@ -2136,6 +2143,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
         items: [
           {
             title: "System Integration",
+            href: sol("system-integration-for-construction"),
             text: "The tools you already use, finally working together.",
             icon: "link",
             points: ["Connects your existing Procore, Sage, or Autodesk tools", "Removes duplicate data entry across platforms", "Cuts the tool-switching subcontractors face across contractor portals", "Keeps your software investments instead of replacing them"],
@@ -2145,7 +2153,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             text: "Project finance and scheduling in one view.",
             icon: "chart",
             mark: "dynamics",
-            href: "services/microsoft/microsoft-dynamics-365",
+            href: sol("dynamics-365-construction-delivery-services", "services/microsoft/microsoft-dynamics-365"),
             points: ["Unifies project financials, job costing, and scheduling", "Reduces manual reconciliation between finance and field teams", "Standardises reporting across projects and business units", "Gives leaders one view of every job"],
           },
         ],
@@ -2352,7 +2360,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             text: "Design data turned into records regulators accept.",
             icon: "chart",
             mark: "powerBI",
-            href: "data-visualization",
+            href: sol("data-and-bi-for-engineering-and-design", "data-visualization"),
             points: ["Turns BIM data into audit-ready compliance records", "Reduces manual documentation as digital-record requirements grow", "Connects design data across every active project", "Speeds compliance reporting for regulators and clients"],
           },
           {
@@ -2360,7 +2368,7 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             text: "Design finance and scheduling in one place.",
             icon: "chart",
             mark: "dynamics",
-            href: "services/microsoft/microsoft-dynamics-365",
+            href: sol("dynamics-365-engineering-and-design", "services/microsoft/microsoft-dynamics-365"),
             points: ["Centralises project financials and scheduling across design workstreams", "Reduces manual reconciliation between design and finance teams", "Standardises reporting across engineering and design projects", "Gives project leads one view of cost and progress"],
           },
         ],
@@ -2541,11 +2549,12 @@ export const INDUSTRY_LAYOUTS: Record<string, ServiceLayout> = {
             title: "Application Modernisation",
             text: "Project data carried into the asset's working life.",
             icon: "layers",
-            href: "application-modernization",
+            href: sol("modernization-field-services", "application-modernization"),
             points: ["Bridges construction-phase data into long-term asset management", "Reduces data loss at project handover", "Extends existing systems instead of forcing a costly replacement", "Prepares field data for long-term facility management"],
           },
           {
             title: "System Integration",
+            href: sol("system-integration-field-services"),
             text: "Crews connected to every contractor portal they use.",
             icon: "link",
             points: ["Connects crews to the contractor portals they log into daily", "Removes duplicate data entry across job sites", "Reduces coordination friction across concurrent contracts", "Keeps your existing scheduling and dispatch tools"],
