@@ -13,7 +13,7 @@ export const LEADS = {
 /** Google Tag Manager container (GA4 is configured inside GTM). Events pushed to the
  *  dataLayer: generate_lead (form sent), phone_click, email_click, whatsapp_click. */
 export const ANALYTICS = {
-  gtmId: "",
+  gtmId: "GTM-5P63WLRV",
 };
 
 type DataLayerEvent = { event: string } & Record<string, unknown>;

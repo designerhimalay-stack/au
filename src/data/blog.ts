@@ -4,6 +4,7 @@
 // Titles are the published titles, kept as written.
 
 import { REGION, local } from "@/brand/regions";
+import { siteOrigin } from "@/lib/site-url";
 import { asset } from "@/brand/brand";
 import postMeta from "./blog/meta.json";
 import { EMPTY_CMS, FALLBACK_POST_IMAGE, type CmsData } from "./cms";
@@ -131,14 +132,17 @@ export function blogWith(cms: CmsData) {
 
   /** This site's own article pages (`/blog/<slug>/`) cover its index posts; anything else stays on the live blog. */
   const hasPage = (slug: string) => indexPosts.some((p) => p.slug === slug) && slug in meta;
-  const postUrl = (slug: string) =>
-    hasPage(slug)
-      ? asset(`/blog/${slug}/`)
-      : IN_POSTS.some((p) => p.slug === slug)
-        ? `https://aptacloud.com/in/blogs/${slug}/`
-        : UAE_POSTS.some((p) => p.slug === slug)
-          ? `https://aptacloud.com/uae/blogs/${slug}/`
-          : `https://aptacloud.com/blog/${slug}/`;
+  // Posts with no page of their own on this site keep the old WordPress path (the regional ones
+  // 301 to the new /blog/ route), so no link points at a domain baked into the code. Set
+  // LEGACY_BLOG_ORIGIN to the old site's origin if you want those links to leave this domain.
+  const legacyBlogOrigin = (process.env.LEGACY_BLOG_ORIGIN || siteOrigin()).replace(/\/+$/, "");
+  const legacyPostUrl = (slug: string) =>
+    IN_POSTS.some((p) => p.slug === slug)
+      ? `${legacyBlogOrigin}/in/blogs/${slug}/`
+      : UAE_POSTS.some((p) => p.slug === slug)
+        ? `${legacyBlogOrigin}/uae/blogs/${slug}/`
+        : `${legacyBlogOrigin}/blog/${slug}/`;
+  const postUrl = (slug: string) => (hasPage(slug) ? asset(`/blog/${slug}/`) : legacyPostUrl(slug));
   const postImage = (slug: string) =>
     cmsSlugs.has(slug) ? (cmsCover.get(slug) ?? FALLBACK_POST_IMAGE) : `/images/blog/posts/${slug}.jpg`;
   const getPost = (slug: string) => {

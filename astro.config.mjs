@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { usSpelling } from "./tools/region/spelling.mjs";
 import { auTerms } from "./tools/region/au-terms.mjs";
+import { siteOrigin } from "./tools/site-url.mjs";
 
 // Touch screens keep :hover after a tap, so every hover rule only applies on
 // devices that can really hover.
@@ -138,9 +139,9 @@ const base = BASES[region].replace(/\/$/, "");
 const redirects = Object.fromEntries(Object.entries(LEGACY[region] ?? {}).map(([from, to]) => [from, `${base}${to}`]));
 
 export default defineConfig({
-  // Production address (client P0, 2026-11-20): canonicals, hreflang, sitemap, and social
-  // previews point to aptacloud.com (US at /, /au/, /in/). Keep in step with SITE_ORIGIN in src/brand/regions.ts.
-  site: "https://aptacloud.com",
+  // The public origin for canonicals, hreflang, sitemaps and social previews. Read from SITE_URL
+  // (src/lib/site-url.ts); no domain is hardcoded here. US is at /, the others at /au/, /in/, /uae/.
+  site: siteOrigin(),
   base: BASES[region],
   // Static pages, plus a small server for the pages that list the admin's content (blog, events, white
   // papers, sitemaps): those are rendered per request from Postgres. `npm start` mounts it (tools/serve-dist.mjs).

@@ -5,8 +5,9 @@
 // The read is cached for a few seconds, and the admin (same process) bumps a counter on every
 // write so a saved change shows on the next page view. With no DATABASE_URL, or if the database
 // cannot be reached, the site simply shows its hand-written content.
-import { REGION } from "@/brand/regions";
+import { REGION, type RegionId } from "@/brand/regions";
 import { EMPTY_CMS, type CmsData, type CmsEvent, type CmsPaper, type CmsPost } from "./cms";
+import { readMinutes } from "@/lib/read-time";
 
 const TTL_MS = 20_000;
 
@@ -27,6 +28,8 @@ type Row = {
   canonical_url: string;
   first_name: string | null;
   last_name: string | null;
+  bio: string | null;
+  image_id: number | null;
 };
 
 type PgModule = typeof import("pg");
@@ -39,6 +42,8 @@ const g = globalThis as {
 };
 
 const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+/** The author archive path stem for a byline name (same shape as a post slug). */
+export const authorSlugFor = (name: string) => slugify(name);
 const plain = (html: string) =>
   html
     .replace(/<\/(p|h2|h3|h4|li|div|tr)>/gi, "\n")
@@ -80,6 +85,11 @@ const toData = (rows: Row[]): CmsData => {
     if (row.kind === "blog") {
       const prepared = withHeadingIds(str(body.html));
       const words = plain(prepared.html).split(/\s+/).filter(Boolean).length;
+      /* A byline from a real CMS user carries bio and photo; a legacy free-text name does not. */
+      const userFirst = (row.first_name ?? "").trim();
+      const userLast = (row.last_name ?? "").trim();
+      const authorLinked = Boolean(userFirst || userLast);
+      const authorName = [userFirst, userLast].filter(Boolean).join(" ") || str(body.authorName);
       const post: CmsPost = {
         slug: row.slug,
         title: row.title,
@@ -87,9 +97,12 @@ const toData = (rows: Row[]): CmsData => {
         date: day(row.published_at),
         modified: day(row.updated_at),
         excerpt: row.summary || plain(prepared.html).slice(0, 200),
-        author: [row.first_name, row.last_name].filter(Boolean).join(" ") || str(body.authorName),
+        author: authorName,
+        authorBio: authorLinked ? (row.bio ?? "").trim() : "",
+        authorImage: authorLinked ? mediaUrl(row.image_id) : null,
+        authorSlug: authorLinked ? slugify(authorName) : "",
         words,
-        minutes: Math.max(1, Math.round(words / 200)),
+        minutes: readMinutes(prepared.html),
         toc: prepared.toc,
         faqs: [],
         html: prepared.html,
@@ -148,6 +161,38 @@ const pool = async (url: string): Promise<PgPool> => {
   return g.__aptaLivePool;
 };
 
+/**
+ * Which regions each published CMS entry appears in, keyed `kind:slug` ("blog:my-post").
+ * Used for hreflang and the sitemap index so a region is only listed where the page exists.
+ * Cached for a minute; empty without a database.
+ */
+export async function cmsSlugRegions(): Promise<Map<string, Set<RegionId>>> {
+  const g2 = globalThis as { __aptaSlugRegions?: { at: number; value: Map<string, Set<RegionId>> } };
+  if (g2.__aptaSlugRegions && Date.now() - g2.__aptaSlugRegions.at < 60_000) return g2.__aptaSlugRegions.value;
+  const value = new Map<string, Set<RegionId>>();
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    try {
+      const { rows } = await (await pool(url)).query<{ kind: string; slug: string; region: RegionId }>(
+        `SELECT e.kind, er.slug, er.region
+           FROM entries e
+           JOIN entry_regions er ON er.entry_id = e.id
+          WHERE e.status = 'published'`,
+      );
+      for (const row of rows) {
+        const key = `${row.kind}:${row.slug}`;
+        const set = value.get(key) ?? new Set<RegionId>();
+        set.add(row.region);
+        value.set(key, set);
+      }
+    } catch (error) {
+      console.error("Could not read content regions from the database:", error instanceof Error ? error.message : error);
+    }
+  }
+  g2.__aptaSlugRegions = { at: Date.now(), value };
+  return value;
+}
+
 /** Published entries mapped to this region, newest first. */
 export async function loadCms(): Promise<CmsData> {
   const url = process.env.DATABASE_URL;
@@ -162,7 +207,7 @@ export async function loadCms(): Promise<CmsData> {
     const { rows } = await (await pool(url)).query<Row>(
       `SELECT e.kind, er.slug, e.title, e.summary, e.category, e.cover_id, e.file_id, e.body,
               e.published_at, e.updated_at, e.seo_title, e.seo_description, e.seo_keywords, e.canonical_url,
-              u.first_name, u.last_name
+              u.first_name, u.last_name, u.bio, u.image_id
        FROM entries e
        JOIN entry_regions er ON er.entry_id = e.id
        LEFT JOIN users u ON u.id = e.author_id

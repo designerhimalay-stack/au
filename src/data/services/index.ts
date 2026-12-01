@@ -14,7 +14,7 @@ import { MS_EXTRAS } from "./microsoft-extras";
 import { CATEGORIES } from "./shared";
 import { REGIONAL_PAGES } from "./regional";
 import { IN_ONLY_LAYOUTS, IN_ONLY_PAGES } from "./regional/in-pages";
-import { REGION, local } from "@/brand/regions";
+import { REGION, local, type RegionId } from "@/brand/regions";
 import { UAE_ONLY_LAYOUTS, UAE_ONLY_PAGES } from "./regional/uae-pages";
 import { US_ONLY_LAYOUTS, US_ONLY_PAGES } from "./regional/us-pages";
 import type { Block, CategoryId, ServicePage } from "./types";
@@ -23,11 +23,15 @@ import type { RegionalSection } from "./regional/types";
 import { regionPhotos } from "./region-photos";
 
 // Region-only pages (e.g. India's Fabric, Business Central, Healthcare) build on their region's site only.
-export const SERVICE_PAGES: ServicePage[] = [
+const ALL_PAGES: ServicePage[] = [
   ...AI_PAGES, ...DATA_PAGES, ...APPMOD_PAGES, ...MS_PAGES, ...AZURE_PAGES, ...AWS_PAGES, ...INDUSTRY_PAGES, ...COMPANY_PAGES, ...IN_ONLY_PAGES, ...UAE_ONLY_PAGES, ...US_ONLY_PAGES,
-]
-  .filter((p) => !p.regions || p.regions.includes(REGION.id))
-  .map(regionPhotos);
+];
+
+/** The pages a region builds, unfiltered by this build's region (used for hreflang: does this page
+ *  exist in that region?). Region-only pages declare `regions`; shared pages have none. */
+export const servicePagesFor = (regionId: RegionId): ServicePage[] => ALL_PAGES.filter((p) => !p.regions || p.regions.includes(regionId));
+
+export const SERVICE_PAGES: ServicePage[] = servicePagesFor(REGION.id).map(regionPhotos);
 // India and the UAE share some region-only slugs, so the layouts are picked per region.
 const ALL_LAYOUTS = { ...LAYOUTS, ...local({ us: US_ONLY_LAYOUTS, au: {}, in: IN_ONLY_LAYOUTS, uae: UAE_ONLY_LAYOUTS }) };
 
@@ -36,15 +40,32 @@ export { serviceHref } from "./href";
 /** Pages built but kept out of search (noindex, left out of the sitemap). India: the 11 US
  *  insurance, oil and gas, and construction segment pages, which its menu does not link
  *  (client P0, 2026-11-20). */
-export const isNoindex = (slug: string) => REGION.id === "in" && /^industry\/[^/]+\/[^/]+$/.test(slug);
+export const isNoindexFor = (regionId: RegionId, slug: string) => regionId === "in" && /^industry\/[^/]+\/[^/]+$/.test(slug);
+
+/** This build's region. */
+export const isNoindex = (slug: string) => isNoindexFor(REGION.id, slug);
 
 /** A category's own pages (solution pages that sit under a parent page are left out). */
 export const pagesIn = (category: CategoryId) => SERVICE_PAGES.filter((p) => p.category === category && !p.parent);
 
+/** "for India" / "for the UAE": what a regional build adds to a shared page's title. */
+const REGION_TITLE = local({ us: "", au: "", in: "for India", uae: "for the UAE" });
+
+/** A shared title with this build's region named, so the US, India and UAE pages do not
+ *  share one <title>. Only used when the region has no SEO copy of its own. */
+function regionalTitle(title: string): string {
+  const add = REGION_TITLE;
+  if (!add || /\b(India|UAE|United Arab Emirates)\b/.test(title)) return title;
+  return title.replace(/\s*\|\s*AptaCloud\s*$/i, ` ${add} | AptaCloud`).replace(/^(?!.*\|).*$/, `${title} ${add}`);
+}
+
 /** A shared page with this region's SEO, hero, and FAQ copy applied. */
 function regional(page: ServicePage): ServicePage {
   const o = REGIONAL_PAGES[page.slug];
-  if (!o) return page;
+  if (!o) {
+    // No regional SEO copy: name the region in the title so it is not a duplicate.
+    return REGION.id === "us" || REGION.id === "au" ? page : { ...page, seo: { ...page.seo, title: regionalTitle(page.seo.title) } };
+  }
   return { ...page, seo: o.seo ?? page.seo, hero: { ...page.hero, ...o.hero }, faqs: o.faqs ?? page.faqs };
 }
 

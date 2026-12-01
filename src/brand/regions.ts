@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 import regionFile from "../../region.json";
 import usPagePhotos from "./us-photos.json";
+import { siteOrigin } from "../../tools/site-url.mjs";
 
 /** The US site's own page photos (Pexels), replacing the shared ones (see us-photos.json). */
 const US_PAGE_PHOTOS: Record<string, { src: string; alt: string }> = Object.fromEntries(
@@ -37,7 +38,7 @@ export type RegionConfig = {
   /** Hero / footer value proposition, when the region words it for its market. */
   valueProp?: string;
   /** `note`: a line under the direct contacts (AU business hours, client P0 2026-11-20). */
-  contact: { phones: Phone[]; email: string; address: string[]; website: string; whatsapp?: string; note?: string };
+  contact: { phones: Phone[]; email: string; address: string[]; whatsapp?: string; note?: string };
   /** Structured-data postal address for the Organization schema. */
   postal: { streetAddress: string; addressLocality: string; addressRegion: string; postalCode: string; addressCountry: string };
   /** Footer membership badges (only where the membership applies). */
@@ -67,7 +68,7 @@ export const REGIONS: Record<RegionId, RegionConfig> = {
     lang: "en-US",
     spelling: "us",
     location: "Richardson, Texas",
-    contact: { phones: US_PHONES, email: EMAIL, address: HQ_ADDRESS, website: "aptacloud.com" },
+    contact: { phones: US_PHONES, email: EMAIL, address: HQ_ADDRESS },
     postal: HQ_POSTAL,
     badges: [ALLEN_CHAMBER],
     areaServed: ["United States", "Mexico"],
@@ -109,7 +110,6 @@ export const REGIONS: Record<RegionId, RegionConfig> = {
       phones: US_PHONES,
       email: EMAIL,
       address: HQ_ADDRESS,
-      website: "aptacloud.com/au",
       note: "Australian enquiries answered in AWST and AEST business hours.",
     },
     postal: HQ_POSTAL,
@@ -141,7 +141,6 @@ export const REGIONS: Record<RegionId, RegionConfig> = {
       phones: [IN_PHONE],
       email: EMAIL,
       address: ["Platinum Tower, Unit 1024", "Gurugram, Haryana 122018, India"],
-      website: "aptacloud.com/in",
       whatsapp: IN_PHONE.number,
     },
     postal: { streetAddress: "Platinum Tower, Unit 1024", addressLocality: "Gurugram", addressRegion: "Haryana", postalCode: "122018", addressCountry: "IN" },
@@ -178,7 +177,6 @@ export const REGIONS: Record<RegionId, RegionConfig> = {
       phones: [IN_PHONE],
       email: EMAIL,
       address: ["Global headquarters", ...HQ_ADDRESS],
-      website: "aptacloud.com/uae",
       whatsapp: IN_PHONE.number,
     },
     postal: HQ_POSTAL,
@@ -218,8 +216,8 @@ export const REGION_ORDER: RegionId[] = (["us", "in", "au", "uae"] as RegionId[]
 /** The region this build is for. */
 export const REGION = REGIONS[id];
 
-/** The production origin all four sites share (matches `site` in astro.config.mjs). */
-export const SITE_ORIGIN = "https://aptacloud.com";
+/** The public origin all four sites share, from SITE_URL (matches `site` in astro.config.mjs). */
+export const SITE_ORIGIN = siteOrigin();
 
 /** Region-specific content (regulators, laws): this region's value, else the US one. */
 export const local = <T,>(v: { us: T } & Partial<Record<RegionId, T>>): T => v[REGION.id] ?? v.us;

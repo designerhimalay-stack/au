@@ -6,7 +6,7 @@
  "modified": "2026-02-25",
  "excerpt": "Secure your cloud with proven Azure security configurations like identity management, MFA, RBAC, network security, and data protection best practices.",
  "words": 1644,
- "minutes": 7,
+ "minutes": 8,
  "toc": [
   {
    "id": "azure-identity-access-management",

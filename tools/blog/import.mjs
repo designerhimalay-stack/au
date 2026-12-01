@@ -286,7 +286,7 @@ if (step === "build") {
     const words = clean(decode(html.replace(/<[^>]+>/g, " "))).split(" ").length;
     const desc = EXCERPTS[slug] ?? clean(decode((post.yoast_head_json?.description || post.excerpt.rendered).replace(/<[^>]+>/g, " ")));
     const excerpt = desc.length > 200 ? `${desc.slice(0, desc.lastIndexOf(" ", 197))}…` : desc;
-    const out = { slug, source: post.link, title, date: post.date.slice(0, 10), modified: post.modified.slice(0, 10), excerpt, words, minutes: Math.max(1, Math.round(words / 230)), toc: ctx.toc, faqs, html };
+    const out = { slug, source: post.link, title, date: post.date.slice(0, 10), modified: post.modified.slice(0, 10), excerpt, words, minutes: Math.max(1, Math.round(words / 200)), toc: ctx.toc, faqs, html };
     writeFileSync(new URL(`${slug}.json`, OUT), JSON.stringify(out, null, 1));
     meta[slug] = { excerpt, minutes: out.minutes };
     console.log(`${slug}: ${words} words, ${ctx.toc.length} sections, ${faqs.length} faqs, ${ctx.images.length} images`);

@@ -4,10 +4,16 @@
 // shown as published; the site's own chrome follows the regional spelling. Header (tint) with the
 // cover beside the title, the article (white) with an "On this page" sidebar, related reading
 // (tint), then the contact form.
+//
+// The byline follows the jg-website blog: an author block with photo and bio above the text, the
+// author's name in the hero facts, share links beside the contents, and a BlogPosting that names
+// the person. Reading time is computed from the article itself (src/lib/read-time.ts).
 import { notFound } from "../../lib/not-found";
 import Site from "../../layouts/Site.astro";
 import { BRAND, PRIMARY_CTA, asset } from "../../brand/brand";
 import { REGION } from "../../brand/regions";
+import { siteOrigin } from "../../lib/site-url";
+import { readMinutes } from "../../lib/read-time";
 import { blogWith } from "../../data/blog";
 import { postContentWith } from "../../data/blog-content";
 import { loadCms } from "../../data/cms-live";
@@ -57,11 +63,35 @@ const html = body.html
   .replace(/href="(https?:\/\/(?!(?:www\.)?aptacloud\.com)[^"]+)"/g, 'href="$1" target="_blank" rel="noopener"')
   .replace(/src="\/images\//g, `src="${asset("/images/")}`);
 
+/* Reading time from the article as rendered here, never a stored number. */
+const minutes = readMinutes(html);
+
+/* The byline renders whenever the post is linked to a CMS user; that link is the only condition.
+   Bio and photo each render only when that user has them, and are never invented. The archive page
+   exists only when the link does. */
+const cmsPost = cms.posts.find((p) => p.slug === slug);
+const authorName = cmsPost?.author?.trim() ?? "";
+const authorBio = cmsPost?.authorBio?.trim() ?? "";
+const authorImage = cmsPost?.authorImage ?? null;
+const authorPage = cmsPost?.authorSlug ? asset(`/blog/author/${cmsPost.authorSlug}/`) : "";
+const authorUrl = authorPage ? abs(`/blog/author/${cmsPost!.authorSlug}/`) : "";
+
 const date = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(REGION.lang, { day: "numeric", month: "long", year: "numeric" });
 
 // Related reading: the same category first, then the newest posts.
 const others = indexPosts.filter((p) => p.slug !== slug && hasPage(p.slug));
 const related = [...others.filter((p) => p.category === post.category), ...others.filter((p) => p.category !== post.category)].slice(0, 3);
+
+const shareUrl = encodeURIComponent(pageUrl);
+const shareTitle = encodeURIComponent(post.title);
+const shareLinks = [
+  { label: "LinkedIn", aria: "Share this post on LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}` },
+  { label: "X", aria: "Share this post on X", href: `https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareTitle}` },
+  { label: "Facebook", aria: "Share this post on Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${shareUrl}` },
+  { label: "Email", aria: "Share this post by email", href: `mailto:?subject=${shareTitle}&body=${shareUrl}` },
+];
+
+const logoUrl = abs("/images/aptacloud-logo-new.webp");
 
 const jsonLd = [
   {
@@ -84,8 +114,21 @@ const jsonLd = [
     wordCount: body.words,
     articleSection: post.category,
     mainEntityOfPage: pageUrl,
-    author: { "@type": "Organization", name: BRAND.name, url: `https://${BRAND.contact.website}` },
-    publisher: { "@type": "Organization", name: BRAND.name, url: `https://${BRAND.contact.website}` },
+    author: authorName
+      ? {
+          "@type": "Person",
+          name: authorName,
+          ...(authorBio ? { description: authorBio } : {}),
+          ...(authorImage ? { image: abs(authorImage) } : {}),
+          ...(authorUrl ? { url: authorUrl } : {}),
+        }
+      : { "@type": "Organization", name: BRAND.name, url: siteOrigin() },
+    publisher: {
+      "@type": "Organization",
+      name: BRAND.name,
+      url: siteOrigin(),
+      logo: { "@type": "ImageObject", url: logoUrl },
+    },
   },
   ...(body.faqs.length
     ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: body.faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }]
@@ -107,9 +150,17 @@ const jsonLd = [
         <h1 class={s.title}>{post.title}</h1>
         <p class={s.lead}>{body.excerpt}</p>
         <p class={s.meta}>
+          {
+            authorName && (
+              <>
+                {authorPage ? <a href={authorPage}>{authorName}</a> : <span>{authorName}</span>}
+                <span aria-hidden="true">·</span>
+              </>
+            )
+          }
           <time datetime={body.date}>{date(body.date)}</time>
           <span aria-hidden="true">·</span>
-          <span>{body.minutes} min read</span>
+          <span>{minutes} min read</span>
         </p>
       </div>
       <div class={s.cover}>
@@ -135,10 +186,59 @@ const jsonLd = [
             </details>
           )
         }
+        {
+          authorName && (
+            <aside class={s.author} aria-label="About the author">
+              {authorImage && <img src={asset(authorImage)} alt={authorName} width="64" height="64" loading="lazy" />}
+              <div>
+                <p class={s.authorLabel}>Author</p>
+                <p class={s.authorName}>{authorPage ? <a href={authorPage}>{authorName}</a> : authorName}</p>
+                {authorBio && <p class={s.authorBio}>{authorBio}</p>}
+              </div>
+            </aside>
+          )
+        }
         <article class={s.prose} set:html={html} />
       </div>
       <aside class={s.aside}>
         <div class={s.sticky}>
+          <nav class={s.share} aria-label="Share this post">
+            <p class={s.asideTitle}>Share this post</p>
+            <ul>
+              {shareLinks.map((link) => (
+                <li>
+                  <a
+                    href={link.href}
+                    aria-label={link.aria}
+                    target={link.href.startsWith("mailto:") ? undefined : "_blank"}
+                    rel={link.href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
+                  >
+                    {link.label === "LinkedIn" && (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm7 0h3.8v1.5h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1v5.45h-4v-4.83c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.91H10v-11Z" />
+                      </svg>
+                    )}
+                    {link.label === "X" && (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M17.6 3H20.4L13.8 10.3 21.6 21H15.5L10.8 14.7 5.4 21H2.6L9.7 13.1 2.2 3H8.5L12.7 8.7 17.6 3ZM16.6 19.2H18.2L7.3 4.7H5.6L16.6 19.2Z" />
+                      </svg>
+                    )}
+                    {link.label === "Facebook" && (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M14.5 8.5V6.8c0-.8.2-1.3 1.4-1.3H17.5V3h-2.2C12.4 3 11 4.4 11 6.6v1.9H9v2.6h2V21h3.5v-9.9h2.3l.3-2.6h-2.6Z" />
+                      </svg>
+                    )}
+                    {link.label === "Email" && (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <path d="M4 7l8 6 8-6" />
+                      </svg>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
           {
             body.toc.length > 1 && (
               <nav class={s.toc} aria-label="On this page">
