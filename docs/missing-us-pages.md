@@ -63,10 +63,13 @@ solution pages.
 | `/services/`, `/industry/` | `/` | Thin hubs |
 | `/company/`, `/why-choose-us/` | `/about-us/` | Thin hubs |
 | `/contact/` | `/#contact` | Contact form |
-| `/netsuite/` and 5 sub-pages | `/` | NetSuite is not offered |
 | `/industry/banking/`, `financial-services`, `healthcare`, `manufacturing`, `medical-devices`, `pharmaceuticals` | `/` | Outside the three verticals |
 
 Map: `LEGACY_US` in `astro.config.mjs`.
+
+**NetSuite** (`/netsuite/` and its 5 sub-pages) is not offered, so those URLs
+have no redirect and answer 404, which lets search engines drop them (owner
+decision, 2026-12-02).
 
 ## Second pass: every old URL, all regions (2026-12-02)
 
@@ -111,8 +114,8 @@ Found and fixed in this pass:
    are served from the admin database. Their URLs and redirects are in place;
    they show once `npm run cms:import -- --apply` has run on Railway (see
    docs/ADMIN.md). Confirm it has, then spot-check a few old post URLs.
-3. **NetSuite and out-of-vertical industries** go to the home page. Say if any
-   should go elsewhere.
+3. **Out-of-vertical industries** go to the home page. Say if any should go
+   elsewhere.
 
 ## Keeping it from happening again
 
