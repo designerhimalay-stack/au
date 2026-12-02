@@ -3,17 +3,30 @@ export const prerender = false;
 
 import Shell from "@/layouts/Shell.astro";
 import { withBase } from "@/lib/paths";
-import { currentScope } from "@/cms/access";
-import { deleteComments, listCommentsForAdmin, setCommentHidden } from "@/cms/comments";
+import { allowedRegions, canSeeEntry } from "@/cms/access";
+import { entryById } from "@/cms/db";
+import { deleteComments, listCommentsForPost, setCommentHidden } from "@/cms/comments";
 import { currentUser } from "@/cms/session";
 import { isRegion, publicPath, regionLabel, regionMeta } from "@/cms/regions";
+
+/* One blog post's comments. Reached from the comment icon on the post's row in the blog list
+   (src/pages/admin/content/[kind]/index.astro), which shows the icon only when the post has
+   comments. There is no all-comments screen. */
 
 const user = await currentUser(Astro.cookies);
 if (!user) return Astro.redirect(withBase("/admin/login/"));
 
-const scope = currentScope(Astro.cookies, user);
-// Admins see every region unless they have picked one to work in.
-const reach = user.role === "admin" && !scope.selected ? null : scope.regions;
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id < 1) return new Response(null, { status: 404 });
+
+const entry = await entryById(id);
+// Blog posts only, and only one this person may see.
+if (!entry || entry.kind !== "blog" || !canSeeEntry(user, entry.regions)) {
+  return new Response(null, { status: 404 });
+}
+
+// The regions of this post the person may moderate.
+const reach = entry.regions.filter((region) => allowedRegions(user).includes(region));
 
 let flash = "";
 let error = "";
@@ -23,7 +36,7 @@ if (Astro.request.method === "POST") {
   const ids = form
     .getAll("ids")
     .map((value) => Number(value))
-    .filter((id) => Number.isInteger(id) && id > 0);
+    .filter((value) => Number.isInteger(value) && value > 0);
   const action = String(form.get("action") ?? "");
 
   if (!ids.length) error = "Select at least one comment.";
@@ -38,27 +51,31 @@ if (Astro.request.method === "POST") {
     flash = `Deleted ${n} comment${n === 1 ? "" : "s"}.`;
   }
 
-  if (!error) return Astro.redirect(withBase("/admin/comments/") + (flash ? `?ok=${encodeURIComponent(flash)}` : ""));
+  if (!error) {
+    return Astro.redirect(withBase(`/admin/comments/${id}/`) + (flash ? `?ok=${encodeURIComponent(flash)}` : ""));
+  }
 }
 
 flash = flash || Astro.url.searchParams.get("ok") || "";
 
-const all = await listCommentsForAdmin(reach);
+const all = await listCommentsForPost(entry.slug, reach);
+const hidden = all.filter((comment) => comment.hidden).length;
 
 const fmt = (value: Date) =>
   value.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** The public path of the post a comment sits on, when the region on the row is one we know. */
-const postHref = (region: string, slug: string) => (isRegion(region) ? publicPath(region, "blog", slug) : "");
+/** The live page for this post on one region's site. */
+const postHref = (region: string) => (isRegion(region) ? publicPath(region, "blog", entry.slug) : "");
 ---
 
 <Shell title="Comments" user={user}>
   <div class="page-head">
     <div>
+      <p class="cm-back"><a href={withBase("/admin/content/blog/")}>← All posts</a></p>
       <h1>Comments</h1>
       <p class="lede">
-        Posted straight from a blog post and live at once. Hide one to take it off the site (the record stays), or
-        delete it for good. Only comments for the regions you can work in are listed here.
+        On <strong>{entry.title}</strong>. Posted straight from the post and live at once. Hide one to take it off the
+        site (the record stays), or delete it for good.
       </p>
     </div>
   </div>
@@ -66,25 +83,25 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
   {flash && <p class="ok">{flash}</p>}
   {error && <p class="error">{error}</p>}
 
+  <p class="cm-count">
+    {all.length} comment{all.length === 1 ? "" : "s"}
+    {hidden ? ` (${hidden} hidden)` : ""}
+    {reach.length === 1 ? ` on ${regionMeta(reach[0]).label}` : reach.length > 1 ? " across this post's regions" : ""}
+  </p>
+
   {
     all.length > 0 ? (
       <form method="post" data-comments-form>
-        <div class="cm-tools">
-          <p class="cm-count">
-            {all.length} comment{all.length === 1 ? "" : "s"}
-            {scope.selected ? ` in ${regionMeta(scope.selected).label}` : ""}
-          </p>
-          <div class="cm-bulk">
-            <button class="ghost sm" type="submit" name="action" value="hide" data-bulk>
-              Hide
-            </button>
-            <button class="ghost sm" type="submit" name="action" value="unhide" data-bulk>
-              Restore
-            </button>
-            <button class="danger sm" type="submit" name="action" value="delete" data-bulk data-bulk-delete>
-              Delete
-            </button>
-          </div>
+        <div class="cm-bulk">
+          <button class="ghost sm" type="submit" name="action" value="hide" data-bulk>
+            Hide
+          </button>
+          <button class="ghost sm" type="submit" name="action" value="unhide" data-bulk>
+            Restore
+          </button>
+          <button class="danger sm" type="submit" name="action" value="delete" data-bulk data-bulk-delete>
+            Delete
+          </button>
         </div>
 
         <ul class="cm-list">
@@ -104,16 +121,6 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
                   {comment.hidden && <span class="cm-hidden">Hidden</span>}
                 </p>
                 <p class="cm-text">{comment.body}</p>
-                <p class="cm-on">
-                  on{" "}
-                  {postHref(comment.region, comment.slug) ? (
-                    <a href={postHref(comment.region, comment.slug)} target="_blank" rel="noopener noreferrer">
-                      /{comment.slug}/
-                    </a>
-                  ) : (
-                    <span>/{comment.slug}/</span>
-                  )}
-                </p>
               </div>
               <div class="cm-actions">
                 <button class="cm-act" type="submit" name="action" value={comment.hidden ? "unhide" : "hide"} form={`c-${comment.id}`}>
@@ -129,7 +136,7 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
       </form>
     ) : (
       <div class="empty-state">
-        <p>No comments yet. They appear here as soon as a visitor posts one.</p>
+        <p>No comments on this post yet. They appear here as soon as a visitor posts one.</p>
       </div>
     )
   }
@@ -140,6 +147,22 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
         <input type="hidden" name="ids" value={String(comment.id)} />
       </form>
     ))
+  }
+
+  {
+    reach.length > 0 && (
+      <p class="cm-count">
+        View it live:{" "}
+        {reach.map((region, i) => (
+          <>
+            {i > 0 && ", "}
+            <a href={postHref(region)} target="_blank" rel="noopener noreferrer">
+              {regionMeta(region).label}
+            </a>
+          </>
+        ))}
+      </p>
+    )
   }
 
   <script>
@@ -164,24 +187,26 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
   </script>
 
   <style>
-    .cm-tools {
-      align-items: center;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      justify-content: space-between;
-      margin-bottom: 14px;
+    .cm-back {
+      font-size: 13px;
+      margin: 0 0 6px;
     }
 
     .cm-count {
       color: var(--cms-muted);
       font-size: 13px;
-      margin: 0;
+      margin: 0 0 12px;
     }
 
     .cm-bulk {
       display: flex;
       gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .cm-bulk button:disabled {
+      cursor: default;
+      opacity: 0.5;
     }
 
     .cm-list {
@@ -259,12 +284,6 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
       white-space: pre-line;
     }
 
-    .cm-on {
-      color: var(--cms-muted);
-      font-size: 12.5px;
-      margin: 8px 0 0;
-    }
-
     .cm-actions {
       display: flex;
       gap: 6px;
@@ -292,11 +311,6 @@ const postHref = (region: string, slug: string) => (isRegion(region) ? publicPat
     .cm-act.is-danger:hover {
       background: var(--cms-danger-soft);
       border-color: var(--cms-danger);
-    }
-
-    .cm-bulk button:disabled {
-      opacity: 0.5;
-      cursor: default;
     }
   </style>
 </Shell>

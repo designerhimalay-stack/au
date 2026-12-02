@@ -1,11 +1,13 @@
-// Comments on the blog, for the admin: list them, hide one, or delete it.
+// Comments on the blog, for the admin: count them per post, list one post's thread, hide or
+// restore one, and delete one.
 //
 // A comment goes live the moment a visitor posts it (no approval queue), so hiding is the
 // after-the-fact tool and keeps the row for the record. The public side reads and writes the same
 // table through src/data/comments.ts: the site and the admin share one database.
 //
-// The person's region scope applies here as it does everywhere else: an editor limited to some
-// regions only sees, and can only act on, those regions' comments.
+// Comments are keyed by region plus post slug, so the same article on two regional sites keeps its
+// own thread. The person's region scope applies as it does everywhere else: an editor limited to
+// some regions only sees, and can only act on, those regions' comments.
 import { getPool } from "@/cms/db";
 import type { RegionId } from "@/cms/regions";
 
@@ -20,24 +22,35 @@ export interface CommentRow {
   created_at: Date;
 }
 
+/** The key a comment count is filed under: one region's thread on one post slug. */
+export const commentKey = (region: string, slug: string): string => `${region}:${slug}`;
+
 const q = async <T>(sql: string, params: unknown[] = []): Promise<T[]> =>
   (await getPool().query(sql, params)).rows as T[];
 
-/** Comments the person may moderate, newest first. `scope` null means every region. */
-export const listCommentsForAdmin = async (scope: RegionId[] | null = null): Promise<CommentRow[]> =>
-  scope
-    ? q<CommentRow>(
-        `SELECT id, region, slug, author_name, author_email, body, hidden, created_at
-           FROM comments
-          WHERE region = ANY($1::text[])
-          ORDER BY created_at DESC, id DESC`,
-        [scope],
-      )
-    : q<CommentRow>(
-        `SELECT id, region, slug, author_name, author_email, body, hidden, created_at
-           FROM comments
-          ORDER BY created_at DESC, id DESC`,
-      );
+/**
+ * How many comments each post has, keyed by `commentKey`. Counts every comment, hidden ones
+ * included, so a post whose only comments have been hidden still shows the icon and can be
+ * opened to restore them.
+ */
+export const commentCounts = async (): Promise<Map<string, number>> => {
+  const rows = await q<{ region: string; slug: string; n: number }>(
+    "SELECT region, slug, count(*)::int AS n FROM comments GROUP BY region, slug",
+  );
+  return new Map(rows.map((row) => [commentKey(row.region, row.slug), row.n]));
+};
+
+/** One post's thread across `regions`, newest first. Empty when `regions` is empty. */
+export const listCommentsForPost = async (slug: string, regions: RegionId[]): Promise<CommentRow[]> => {
+  if (!regions.length) return [];
+  return q<CommentRow>(
+    `SELECT id, region, slug, author_name, author_email, body, hidden, created_at
+       FROM comments
+      WHERE slug = $1 AND region = ANY($2::text[])
+      ORDER BY created_at DESC, id DESC`,
+    [slug, regions],
+  );
+};
 
 /** Ids among `ids` that lie in the regions the person may reach. */
 const allowedIds = async (ids: number[], scope: RegionId[] | null): Promise<number[]> => {

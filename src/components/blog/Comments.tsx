@@ -1,7 +1,8 @@
 // Comments on a blog post: the thread plus the form that adds to it.
 //
 // Rendered on the server with the post (so the comments are in the HTML) and hydrated in the
-// browser for the form. Posting goes to /api/comments, which stores the comment and hands it back;
+// browser for the form. Posting goes to this region's own /api/comments, which stores the comment
+// and hands it back;
 // the new comment is appended to the list without a reload.
 //
 // The anti-spam signals (a render timestamp and an interaction flag set on the first focus, the
@@ -10,7 +11,9 @@
 // were dropped silently.
 import { useRef, useState, type FormEvent } from "react";
 import { Turnstile, TURNSTILE_ON, type TurnstileHandle } from "../site/Turnstile";
+import { asset } from "@/brand/brand";
 import { containsLink } from "@/lib/comment-text";
+import { commentDate } from "@/lib/comment-date";
 import type { PublicComment } from "@/data/comments";
 import s from "./Comments.module.css";
 
@@ -21,6 +24,17 @@ const EMPTY = { name: "", email: "", body: "" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** How long the "Posting..." state stays up at minimum, so a fast reply still reads as sending. */
 const MIN_SENDING_MS = 500;
+
+/**
+ * This region's own comment endpoint.
+ *
+ * The site is built once per region, so the path has to carry that region's base: the India page
+ * must post to "/in/api/comments", not "/api/comments". The un-prefixed path sent every region's
+ * comments to the US build, which rejected the other regions' posts as unknown_post and stored
+ * Australian ones under the United States. asset() applies the build's base, exactly as
+ * LEADS.endpoint does for the contact form (src/brand/integrations.ts).
+ */
+const ENDPOINT = asset("/api/comments");
 
 type Status = "idle" | "sending" | "sent" | "failed" | "captcha";
 
@@ -68,9 +82,6 @@ export function Comments({ slug, initial, lang }: { slug: string; initial: Publi
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: validate(next)[field] }));
   };
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
-
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = validate(values);
@@ -89,7 +100,7 @@ export function Comments({ slug, initial, lang }: { slug: string; initial: Publi
     const wait = () => new Promise((resolve) => setTimeout(resolve, Math.max(0, MIN_SENDING_MS - (Date.now() - startedAt))));
 
     try {
-      const response = await fetch("/api/comments", {
+      const response = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
@@ -148,7 +159,7 @@ export function Comments({ slug, initial, lang }: { slug: string; initial: Publi
               <p className={s.meta}>
                 <span className={s.author}>{comment.name}</span>
                 <span aria-hidden="true">·</span>
-                <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
+                <time dateTime={comment.createdAt}>{commentDate(comment.createdAt, lang)}</time>
               </p>
               <p className={s.body}>{comment.body}</p>
             </li>
