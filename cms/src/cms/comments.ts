@@ -1,0 +1,67 @@
+// Comments on the blog, for the admin: list them, hide one, or delete it.
+//
+// A comment goes live the moment a visitor posts it (no approval queue), so hiding is the
+// after-the-fact tool and keeps the row for the record. The public side reads and writes the same
+// table through src/data/comments.ts: the site and the admin share one database.
+//
+// The person's region scope applies here as it does everywhere else: an editor limited to some
+// regions only sees, and can only act on, those regions' comments.
+import { getPool } from "@/cms/db";
+import type { RegionId } from "@/cms/regions";
+
+export interface CommentRow {
+  id: number;
+  region: RegionId;
+  slug: string;
+  author_name: string;
+  author_email: string;
+  body: string;
+  hidden: boolean;
+  created_at: Date;
+}
+
+const q = async <T>(sql: string, params: unknown[] = []): Promise<T[]> =>
+  (await getPool().query(sql, params)).rows as T[];
+
+/** Comments the person may moderate, newest first. `scope` null means every region. */
+export const listCommentsForAdmin = async (scope: RegionId[] | null = null): Promise<CommentRow[]> =>
+  scope
+    ? q<CommentRow>(
+        `SELECT id, region, slug, author_name, author_email, body, hidden, created_at
+           FROM comments
+          WHERE region = ANY($1::text[])
+          ORDER BY created_at DESC, id DESC`,
+        [scope],
+      )
+    : q<CommentRow>(
+        `SELECT id, region, slug, author_name, author_email, body, hidden, created_at
+           FROM comments
+          ORDER BY created_at DESC, id DESC`,
+      );
+
+/** Ids among `ids` that lie in the regions the person may reach. */
+const allowedIds = async (ids: number[], scope: RegionId[] | null): Promise<number[]> => {
+  if (!ids.length) return [];
+  if (!scope) return ids;
+  const rows = await q<{ id: number }>(
+    "SELECT id FROM comments WHERE id = ANY($1::int[]) AND region = ANY($2::text[])",
+    [ids, scope],
+  );
+  return rows.map((row) => row.id);
+};
+
+/** Hides or restores a comment; returns how many rows changed. */
+export const setCommentHidden = async (ids: number[], hidden: boolean, scope: RegionId[] | null = null): Promise<number> => {
+  const ok = await allowedIds(ids, scope);
+  if (!ok.length) return 0;
+  const result = await getPool().query("UPDATE comments SET hidden = $2 WHERE id = ANY($1::int[])", [ok, hidden]);
+  return result.rowCount ?? 0;
+};
+
+/** Removes a comment for good; returns how many rows were deleted. */
+export const deleteComments = async (ids: number[], scope: RegionId[] | null = null): Promise<number> => {
+  const ok = await allowedIds(ids, scope);
+  if (!ok.length) return 0;
+  const result = await getPool().query("DELETE FROM comments WHERE id = ANY($1::int[])", [ok]);
+  return result.rowCount ?? 0;
+};

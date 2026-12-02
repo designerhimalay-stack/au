@@ -1,0 +1,302 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { currentScope } from "@/cms/access";
+import { deleteComments, listCommentsForAdmin, setCommentHidden } from "@/cms/comments";
+import { currentUser } from "@/cms/session";
+import { isRegion, publicPath, regionLabel, regionMeta } from "@/cms/regions";
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const scope = currentScope(Astro.cookies, user);
+// Admins see every region unless they have picked one to work in.
+const reach = user.role === "admin" && !scope.selected ? null : scope.regions;
+
+let flash = "";
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const ids = form
+    .getAll("ids")
+    .map((value) => Number(value))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const action = String(form.get("action") ?? "");
+
+  if (!ids.length) error = "Select at least one comment.";
+  else if (action === "hide") {
+    const n = await setCommentHidden(ids, true, reach);
+    flash = `Hid ${n} comment${n === 1 ? "" : "s"}.`;
+  } else if (action === "unhide") {
+    const n = await setCommentHidden(ids, false, reach);
+    flash = `Restored ${n} comment${n === 1 ? "" : "s"}.`;
+  } else if (action === "delete") {
+    const n = await deleteComments(ids, reach);
+    flash = `Deleted ${n} comment${n === 1 ? "" : "s"}.`;
+  }
+
+  if (!error) return Astro.redirect(withBase("/admin/comments/") + (flash ? `?ok=${encodeURIComponent(flash)}` : ""));
+}
+
+flash = flash || Astro.url.searchParams.get("ok") || "";
+
+const all = await listCommentsForAdmin(reach);
+
+const fmt = (value: Date) =>
+  value.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** The public path of the post a comment sits on, when the region on the row is one we know. */
+const postHref = (region: string, slug: string) => (isRegion(region) ? publicPath(region, "blog", slug) : "");
+---
+
+<Shell title="Comments" user={user}>
+  <div class="page-head">
+    <div>
+      <h1>Comments</h1>
+      <p class="lede">
+        Posted straight from a blog post and live at once. Hide one to take it off the site (the record stays), or
+        delete it for good. Only comments for the regions you can work in are listed here.
+      </p>
+    </div>
+  </div>
+
+  {flash && <p class="ok">{flash}</p>}
+  {error && <p class="error">{error}</p>}
+
+  {
+    all.length > 0 ? (
+      <form method="post" data-comments-form>
+        <div class="cm-tools">
+          <p class="cm-count">
+            {all.length} comment{all.length === 1 ? "" : "s"}
+            {scope.selected ? ` in ${regionMeta(scope.selected).label}` : ""}
+          </p>
+          <div class="cm-bulk">
+            <button class="ghost sm" type="submit" name="action" value="hide" data-bulk>
+              Hide
+            </button>
+            <button class="ghost sm" type="submit" name="action" value="unhide" data-bulk>
+              Restore
+            </button>
+            <button class="danger sm" type="submit" name="action" value="delete" data-bulk data-bulk-delete>
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <ul class="cm-list">
+          {all.map((comment) => (
+            <li class="cm-item">
+              <label class="cm-pick">
+                <input type="checkbox" name="ids" value={String(comment.id)} data-row-check />
+                <span class="sr">Select the comment from {comment.author_name}</span>
+              </label>
+              <div class="cm-body">
+                <p class="cm-meta">
+                  <span class="cm-author">{comment.author_name}</span>
+                  <span class="cm-email">{comment.author_email}</span>
+                  <span aria-hidden="true">·</span>
+                  <time datetime={comment.created_at.toISOString()}>{fmt(comment.created_at)}</time>
+                  <span class="cm-region">{regionLabel(comment.region)}</span>
+                  {comment.hidden && <span class="cm-hidden">Hidden</span>}
+                </p>
+                <p class="cm-text">{comment.body}</p>
+                <p class="cm-on">
+                  on{" "}
+                  {postHref(comment.region, comment.slug) ? (
+                    <a href={postHref(comment.region, comment.slug)} target="_blank" rel="noopener noreferrer">
+                      /{comment.slug}/
+                    </a>
+                  ) : (
+                    <span>/{comment.slug}/</span>
+                  )}
+                </p>
+              </div>
+              <div class="cm-actions">
+                <button class="cm-act" type="submit" name="action" value={comment.hidden ? "unhide" : "hide"} form={`c-${comment.id}`}>
+                  {comment.hidden ? "Restore" : "Hide"}
+                </button>
+                <button class="cm-act is-danger" type="submit" name="action" value="delete" form={`c-${comment.id}`} data-row-delete>
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </form>
+    ) : (
+      <div class="empty-state">
+        <p>No comments yet. They appear here as soon as a visitor posts one.</p>
+      </div>
+    )
+  }
+
+  {
+    all.map((comment) => (
+      <form id={`c-${comment.id}`} method="post" class="sr" aria-hidden="true">
+        <input type="hidden" name="ids" value={String(comment.id)} />
+      </form>
+    ))
+  }
+
+  <script>
+    const form = document.querySelector("[data-comments-form]");
+    if (form instanceof HTMLFormElement) {
+      const boxes = () => [...form.querySelectorAll("[data-row-check]")].filter((el): el is HTMLInputElement => el instanceof HTMLInputElement);
+      const bulk = [...form.querySelectorAll("[data-bulk]")].filter((el): el is HTMLButtonElement => el instanceof HTMLButtonElement);
+
+      const sync = () => {
+        const any = boxes().some((box) => box.checked);
+        for (const button of bulk) button.disabled = !any;
+      };
+      form.addEventListener("change", sync);
+      sync();
+
+      document.querySelectorAll("[data-row-delete], [data-bulk-delete]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          if (!window.confirm("Delete this comment? This cannot be undone.")) event.preventDefault();
+        });
+      });
+    }
+  </script>
+
+  <style>
+    .cm-tools {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .cm-count {
+      color: var(--cms-muted);
+      font-size: 13px;
+      margin: 0;
+    }
+
+    .cm-bulk {
+      display: flex;
+      gap: 8px;
+    }
+
+    .cm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .cm-item {
+      align-items: flex-start;
+      background: var(--cms-surface);
+      border: 1px solid var(--cms-border);
+      border-radius: var(--cms-radius);
+      display: grid;
+      gap: 14px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      padding: 14px 16px;
+    }
+
+    .cm-pick {
+      display: flex;
+      padding-top: 2px;
+    }
+
+    .cm-body {
+      min-width: 0;
+    }
+
+    .cm-meta {
+      align-items: center;
+      color: var(--cms-muted);
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .cm-author {
+      color: var(--cms-text);
+      font-weight: 600;
+    }
+
+    .cm-email {
+      color: var(--cms-subtle);
+    }
+
+    .cm-region,
+    .cm-hidden {
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 8px;
+    }
+
+    .cm-region {
+      background: var(--cms-side-elevated);
+      color: #fff;
+    }
+
+    .cm-hidden {
+      background: var(--cms-warn-soft);
+      color: #7a5b00;
+    }
+
+    .cm-text {
+      color: var(--cms-text);
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 8px 0 0;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+
+    .cm-on {
+      color: var(--cms-muted);
+      font-size: 12.5px;
+      margin: 8px 0 0;
+    }
+
+    .cm-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .cm-act {
+      background: none;
+      border: 1px solid var(--cms-border);
+      border-radius: var(--cms-radius-sm);
+      color: var(--cms-text);
+      cursor: pointer;
+      font: inherit;
+      font-size: 12.5px;
+      padding: 4px 10px;
+    }
+
+    .cm-act:hover {
+      border-color: var(--cms-border-strong);
+    }
+
+    .cm-act.is-danger {
+      color: var(--cms-danger);
+    }
+
+    .cm-act.is-danger:hover {
+      background: var(--cms-danger-soft);
+      border-color: var(--cms-danger);
+    }
+
+    .cm-bulk button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  </style>
+</Shell>
