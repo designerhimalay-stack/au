@@ -7,7 +7,7 @@ import { allowedRegions, canSeeEntry } from "@/cms/access";
 import { entryById } from "@/cms/db";
 import { deleteComments, listCommentsForPost, setCommentHidden } from "@/cms/comments";
 import { currentUser } from "@/cms/session";
-import { isRegion, publicPath, regionLabel, regionMeta } from "@/cms/regions";
+import { isRegion, publicPath, regionMeta } from "@/cms/regions";
 
 /* One blog post's comments. Reached from the comment icon on the post's row in the blog list
    (src/pages/admin/content/[kind]/index.astro), which shows the icon only when the post has
@@ -86,7 +86,6 @@ const postHref = (region: string) => (isRegion(region) ? publicPath(region, "blo
   <p class="cm-count">
     {all.length} comment{all.length === 1 ? "" : "s"}
     {hidden ? ` (${hidden} hidden)` : ""}
-    {reach.length === 1 ? ` on ${regionMeta(reach[0]).label}` : reach.length > 1 ? " across this post's regions" : ""}
   </p>
 
   {
@@ -117,7 +116,6 @@ const postHref = (region: string) => (isRegion(region) ? publicPath(region, "blo
                   <span class="cm-email">{comment.author_email}</span>
                   <span aria-hidden="true">·</span>
                   <time datetime={comment.created_at.toISOString()}>{fmt(comment.created_at)}</time>
-                  <span class="cm-region">{regionLabel(comment.region)}</span>
                   {comment.hidden && <span class="cm-hidden">Hidden</span>}
                 </p>
                 <p class="cm-text">{comment.body}</p>
@@ -257,22 +255,13 @@ const postHref = (region: string) => (isRegion(region) ? publicPath(region, "blo
       color: var(--cms-subtle);
     }
 
-    .cm-region,
     .cm-hidden {
+      background: var(--cms-warn-soft);
       border-radius: 999px;
+      color: #7a5b00;
       font-size: 11px;
       font-weight: 600;
       padding: 1px 8px;
-    }
-
-    .cm-region {
-      background: var(--cms-side-elevated);
-      color: #fff;
-    }
-
-    .cm-hidden {
-      background: var(--cms-warn-soft);
-      color: #7a5b00;
     }
 
     .cm-text {
