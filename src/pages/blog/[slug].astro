@@ -219,7 +219,7 @@ const jsonLd = [
         <div class={s.inlineCta}>
           <Button label={PRIMARY_CTA.label} shortLabel={PRIMARY_CTA.short} href="#contact" variant="outline" />
         </div>
-        <Comments client:idle slug={slug} initial={comments} lang={REGION.lang} />
+        <Comments client:idle slug={slug} initial={comments} lang={REGION.lang} timeZone={REGION.card.timeZone} />
       </div>
       <aside class={s.aside}>
         <div class={s.sticky}>
@@ -322,11 +322,6 @@ const jsonLd = [
               </nav>
             )
           }
-        </div>
-        <div class={s.ctaCard}>
-          <p class={s.ctaTitle}>See it work on your data.</p>
-          <p class={s.ctaText}>We find where AI pays off first in your business, then prove it on your own data.</p>
-          <Button label={PRIMARY_CTA.label} shortLabel={PRIMARY_CTA.short} href="#contact" />
         </div>
       </aside>
     </div>

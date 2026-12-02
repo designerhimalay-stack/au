@@ -117,8 +117,8 @@
 
 /* Desktop TOC: the card takes the spare rail height and its list scrolls internally when
    the sidebar outgrows the viewport, matching JumpGrowth's blog sidebar. The share card
-   keeps its natural height and the AI-links card may shrink; the CTA card sits below the
-   sticky rail. The active highlight rule stays global, see the comment there. */
+   keeps its natural height and the AI-links card may shrink. The active highlight rule stays
+   global, see the comment there. */
 .toc {
   display: flex;
   flex: 1 1 auto;
@@ -146,8 +146,8 @@
 }
 
 /* JumpGrowth's rail mechanics: the share card keeps its size and the AI-links card may
-   shrink, while the TOC card takes the spare rail height. The CTA card sits below the
-   sticky rail in normal flow, so a long "On this page" list never collapses to nothing. */
+   shrink, while the TOC card takes the spare rail height, so a long "On this page" list never
+   collapses to nothing. */
 .share {
   flex-shrink: 0;
 }
@@ -213,30 +213,6 @@
 
 .tocMobile[open] summary {
   margin-bottom: 16px;
-}
-
-.ctaCard {
-  background: var(--brand-dark);
-  border-radius: 24px;
-  color: #ffffff;
-  margin-top: 24px;
-  padding: 28px;
-}
-
-.ctaTitle {
-  font-family: var(--ff-inter);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-  margin: 0;
-}
-
-.ctaText {
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 15px;
-  line-height: 1.5;
-  margin: 10px 0 24px;
 }
 
 /* ── Article content ─────────────────────────────────────────────── */
@@ -463,7 +439,6 @@
   .prose :global(blockquote) { font-size: 18px; padding: 20px 22px; }
   .prose :global(table) { font-size: 14px; }
   .tocMobile { border-radius: 16px; padding: 18px 20px; }
-  .ctaCard { padding: 24px; }
 }
 
 /* ── Byline and share ────────────────────────────────────────────── */

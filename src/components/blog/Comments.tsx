@@ -58,7 +58,7 @@ function Spinner() {
   );
 }
 
-export function Comments({ slug, initial, lang }: { slug: string; initial: PublicComment[]; lang: string }) {
+export function Comments({ slug, initial, lang, timeZone }: { slug: string; initial: PublicComment[]; lang: string; timeZone: string }) {
   const [comments, setComments] = useState<PublicComment[]>(initial);
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -159,7 +159,7 @@ export function Comments({ slug, initial, lang }: { slug: string; initial: Publi
               <p className={s.meta}>
                 <span className={s.author}>{comment.name}</span>
                 <span aria-hidden="true">·</span>
-                <time dateTime={comment.createdAt}>{commentDate(comment.createdAt, lang)}</time>
+                <time dateTime={comment.createdAt}>{commentDate(comment.createdAt, lang, timeZone)}</time>
               </p>
               <p className={s.body}>{comment.body}</p>
             </li>
