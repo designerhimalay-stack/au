@@ -18,10 +18,12 @@ import { readMinutes } from "../../lib/read-time";
 import { blogWith } from "../../data/blog";
 import { postContentWith } from "../../data/blog-content";
 import { loadCms } from "../../data/cms-live";
+import { listComments } from "../../data/comments";
 import { SERVICE_PAGES } from "../../data/services";
 import { Button } from "../../components/ui/Button";
 import { Posts } from "../../components/service/blocks/Posts";
 import { CTA } from "../../components/site/CTA";
+import { Comments } from "../../components/blog/Comments";
 import { BLOG_POST_FORM } from "../../brand/form-names";
 import sec from "../../components/service/Section.module.css";
 import s from "../../components/blog/Article.module.css";
@@ -37,6 +39,8 @@ if (!hasPage(slug)) {
 Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
 const post = getPost(slug);
 const body = postContentWith(cms)[slug];
+// The post's own thread, straight from the admin's database; empty when it cannot be reached.
+const comments = await listComments(slug);
 // The blog page's contact copy.
 const CONTACT = {
   heading: "Put these ideas to work in your business.",
@@ -200,6 +204,7 @@ const jsonLd = [
           )
         }
         <article class={s.prose} set:html={html} />
+        <Comments client:idle slug={slug} initial={comments} lang={REGION.lang} />
       </div>
       <aside class={s.aside}>
         <div class={s.sticky}>
