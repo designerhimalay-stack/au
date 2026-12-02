@@ -132,17 +132,26 @@
 
 .toc a,
 .tocMobile a {
+  border-left: 2px solid transparent;
   color: var(--fg-soft);
   display: block;
   font-size: 14px;
   line-height: 1.4;
+  padding-left: 12px;
   text-decoration: none;
-  transition: color 0.3s var(--soft);
+  transition: color 0.3s var(--soft), border-color 0.3s var(--soft);
 }
 
 .toc a:hover,
 .tocMobile a:hover {
   color: var(--fg);
+}
+
+/* Scrollspy: the section currently in view, set by the script at the bottom of [slug].astro. */
+.toc a.active {
+  border-left-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 .tocMobile {
@@ -484,13 +493,15 @@
   text-underline-offset: 3px;
 }
 
-.share {
+.share,
+.aiLinks {
   background: var(--card);
   border-radius: 24px;
   padding: 24px;
 }
 
-.share ul {
+.share ul,
+.aiLinks ul {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -499,7 +510,8 @@
   padding: 0;
 }
 
-.share a {
+.share a,
+.aiLinks a {
   align-items: center;
   border: 1px solid var(--line);
   border-radius: 50%;
@@ -512,11 +524,35 @@
   width: 44px;
 }
 
-.share a:hover {
+.share a:hover,
+.aiLinks a:hover {
   border-color: var(--accent-text);
   color: var(--accent-text);
 }
 
+/* Status note for the Gemini link's "copied to clipboard" confirmation; empty and invisible
+   until the script above fills it in. */
+.aiNote {
+  color: var(--fg-soft);
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 12px 0 0;
+  min-height: 0;
+}
+
+.aiNote:empty {
+  display: none;
+}
+
+/* End-of-article CTA: a single outline button after the article body (Sources included),
+   before where Comments will go. */
+.inlineCta {
+  border-top: 1px solid var(--line);
+  margin: 40px 0 0;
+  padding-top: 32px;
+}
+
 @media (max-width: 1023px) {
-  .share { display: none; }
+  .share,
+  .aiLinks { display: none; }
 }
