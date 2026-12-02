@@ -289,41 +289,25 @@ export const INSURANCE_SOLUTION_LAYOUTS: Record<string, ServiceLayout> = {
         ],
       },
       {
-        kind: "panels",
+        kind: "cards",
         id: "solutions",
+        style: "icon",
         tag: "Solutions",
         icon: "spark",
         heading: "AI for insurance, built around your business.",
         lead: "We find, build, deploy, and scale AI across the insurance value chain, fitted to your processes, data, and technology.",
-        groups: [
-          {
-            title: "Strategy and integration",
-            text: "Decide what to build, then connect it to the systems that matter.",
-            items: [
-              { title: "AI strategy and roadmap", text: "High-value use cases found and prioritised, readiness assessed, and a practical roadmap agreed." },
-              { title: "AI integration with insurance systems", text: "AI connected to policy administration, claims, billing, CRM, and data platforms through APIs.", marks: ["apiManagement", "logicApps"] },
-            ],
-          },
-          {
-            title: "Underwriting and claims",
-            text: "Faster decisions, with people in control of the ones that matter.",
-            items: [
-              { title: "AI-powered underwriting", text: "Applicant and policy data analysed, risk insights surfaced, and underwriters supported.", marks: ["azureML"] },
-              { title: "AI for claims management", text: "Claims intake, classification, fraud signals, and triage, with human review built in." },
-              { title: "Intelligent document processing", text: "Applications, policy documents, claims forms, and correspondence read and organised.", marks: ["azureOpenAI"] },
-              { title: "Predictive analytics and risk intelligence", text: "Machine learning that finds patterns and sharpens risk assessment and operational decisions." },
-            ],
-          },
-          {
-            title: "Customers and distribution",
-            text: "Quicker answers for customers, and less admin for agents.",
-            items: [
-              { title: "AI-powered customer experience", text: "Conversational assistants that help customers find information and complete service requests.", marks: ["copilotStudio"] },
-              { title: "AI for insurance agents", text: "Customer insights, policy summaries, recommendations, and paperwork handled for agents." },
-              { title: "AI agents for agencies", text: "Agents that qualify leads, answer enquiries, book appointments, and follow up." },
-              { title: "Generative AI for insurance", text: "Knowledge search, document summaries, customer communication, and employee support." },
-            ],
-          },
+        cols: 3,
+        items: [
+            { title: "AI strategy and roadmap", text: "High-value use cases found and prioritised, readiness assessed, and a practical roadmap agreed.", icon: "target" },
+            { title: "AI integration with insurance systems", text: "AI connected to policy administration, claims, billing, CRM, and data platforms through APIs.", icon: "link", marks: ["apiManagement", "logicApps"] },
+            { title: "AI-powered underwriting", text: "Applicant and policy data analysed, risk insights surfaced, and underwriters supported.", icon: "chart", marks: ["azureML"] },
+            { title: "AI for claims management", text: "Claims intake, classification, fraud signals, and triage, with human review built in.", icon: "doc" },
+            { title: "Intelligent document processing", text: "Applications, policy documents, claims forms, and correspondence read and organised.", icon: "doc", marks: ["azureOpenAI"] },
+            { title: "Predictive analytics and risk intelligence", text: "Machine learning that finds patterns and sharpens risk assessment and operational decisions.", icon: "chart" },
+            { title: "AI-powered customer experience", text: "Conversational assistants that help customers find information and complete service requests.", icon: "team", marks: ["copilotStudio"] },
+            { title: "AI for insurance agents", text: "Customer insights, policy summaries, recommendations, and paperwork handled for agents.", icon: "team" },
+            { title: "AI agents for agencies", text: "Agents that qualify leads, answer enquiries, book appointments, and follow up.", icon: "team" },
+            { title: "Generative AI for insurance", text: "Knowledge search, document summaries, customer communication, and employee support.", icon: "doc" },
         ],
       },
       {
@@ -878,38 +862,22 @@ export const INSURANCE_SOLUTION_LAYOUTS: Record<string, ServiceLayout> = {
         ],
       },
       {
-        kind: "panels",
+        kind: "cards",
         id: "solutions",
+        style: "icon",
         tag: "Solutions",
         icon: "layers",
         heading: "Modernisation for managing general agents.",
-        groups: [
-          {
-            title: "Policy",
-            text: "Issue, change, and renew policies without the re-keying.",
-            items: [
-              { title: "Policy administration modernisation", text: "Issuance, endorsements, renewals, cancellations, and servicing streamlined." },
-              { title: "Policy admin system modernisation", text: "Legacy policy systems turned into scalable, integrated platforms." },
-              { title: "Policy workflow automation", text: "Data entry, approvals, documents, and renewals automated.", marks: ["powerAutomate"] },
-            ],
-          },
-          {
-            title: "Agencies",
-            text: "Give agencies and producers what they need, faster.",
-            items: [
-              { title: "Agency management system modernisation", text: "Producer workflows, submissions, communications, and commissions improved.", marks: ["dynamics"] },
-              { title: "MGA system integration", text: "Policy, underwriting, agency, CRM, billing, and claims systems connected.", marks: ["apiManagement", "logicApps"] },
-            ],
-          },
-          {
-            title: "Platform and data",
-            text: "A modern foundation for what comes next.",
-            items: [
-              { title: "Legacy system transformation", text: "Ageing applications modernised, with business logic and data preserved." },
-              { title: "Insurance data modernisation", text: "Policy, agency, and customer data consolidated for reporting and analytics.", marks: ["fabric", "powerBI"] },
-              { title: "Cloud and digital modernisation", text: "Core capabilities moved to scalable cloud architecture.", marks: ["azure"] },
-            ],
-          },
+        cols: 4,
+        items: [
+            { title: "Policy administration modernisation", text: "Issuance, endorsements, renewals, cancellations, and servicing streamlined.", icon: "layers" },
+            { title: "Policy admin system modernisation", text: "Legacy policy systems turned into scalable, integrated platforms.", icon: "link" },
+            { title: "Policy workflow automation", text: "Data entry, approvals, documents, and renewals automated.", icon: "flow", marks: ["powerAutomate"] },
+            { title: "Agency management system modernisation", text: "Producer workflows, submissions, communications, and commissions improved.", icon: "team", marks: ["dynamics"] },
+            { title: "MGA system integration", text: "Policy, underwriting, agency, CRM, billing, and claims systems connected.", icon: "link", marks: ["apiManagement", "logicApps"] },
+            { title: "Legacy system transformation", text: "Ageing applications modernised, with business logic and data preserved.", icon: "db" },
+            { title: "Insurance data modernisation", text: "Policy, agency, and customer data consolidated for reporting and analytics.", icon: "db", marks: ["fabric", "powerBI"] },
+            { title: "Cloud and digital modernisation", text: "Core capabilities moved to scalable cloud architecture.", icon: "layers", marks: ["azure"] },
         ],
       },
       {
