@@ -219,7 +219,7 @@ const jsonLd = [
         <div class={s.inlineCta}>
           <Button label={PRIMARY_CTA.label} shortLabel={PRIMARY_CTA.short} href="#contact" variant="outline" />
         </div>
-        <Comments client:idle slug={slug} initial={comments} lang={REGION.lang} />
+        <Comments client:idle slug={slug} initial={comments} lang={REGION.lang} timeZone={REGION.card.timeZone} />
       </div>
       <aside class={s.aside}>
         <div class={s.sticky}>
