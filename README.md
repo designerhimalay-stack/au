@@ -22,6 +22,26 @@ npm run build    # static output in dist/
 npm run lint     # type-check
 ```
 
+## Site URL
+
+Every absolute URL the site emits (sitemaps, canonical, og:url, hreflang, robots.txt, JSON-LD) is
+built from `SITE_URL`, read once in `tools/site-url.mjs` and re-exported by `src/lib/site-url.ts`.
+No domain is hardcoded. Unset, it falls back to the Railway deploy, so a local build never points
+at production.
+
+`LEGACY_BLOG_ORIGIN` (optional) is the origin used for links to blog posts that have no page of
+their own here yet. Unset, those links stay on `SITE_URL` and the regional `/in/blogs/` paths
+301 to `/blog/`.
+
+```bash
+SITE_URL=https://ac-website-production-c3eb1b43.up.railway.app npm run build:all
+```
+
+The sitemaps are rendered per request at the paths the live WordPress sites use:
+`/sitemap_index.xml` (US), `/in/sitemap_index.xml` and `/uae/sitemap_index.xml`, each listing
+`post-sitemap.xml`, `page-sitemap.xml` and, where the region has events,
+`event_listing-sitemap.xml`. `/sitemap.xml` redirects to the index.
+
 ## Structure
 
 ```

@@ -572,6 +572,41 @@ export const setEntriesTopic = async (
   });
 };
 
+export const setEntriesAuthor = async (
+  kind: Kind,
+  ids: number[],
+  authorId: number,
+  allowed: RegionId[] | null = null,
+): Promise<number> => {
+  const ok = await actionableIds(kind, ids, allowed, false);
+  if (!ok.length) return 0;
+  return tx(async (client) => {
+    const result = await client.query(
+      `UPDATE entries SET author_id = $2, updated_at = now() WHERE id = ANY($1::int[])`,
+      [ok, authorId],
+    );
+    return result.rowCount ?? 0;
+  });
+};
+
+export type BulkAuthorResult = { ok: true; count: number; author: UserRow } | { ok: false; error: string };
+
+/** Bulk author change for blog posts: the author must be a real user in the CMS users table. */
+export const applyBulkAuthor = async (
+  kind: Kind,
+  ids: number[],
+  rawAuthorId: unknown,
+  allowed: RegionId[] | null = null,
+): Promise<BulkAuthorResult> => {
+  if (kind !== "blog") return { ok: false, error: "Author can only be changed on blog posts." };
+  if (!ids.length) return { ok: false, error: "Select at least one item." };
+  const authorId = Number(rawAuthorId);
+  const author = Number.isInteger(authorId) && authorId > 0 ? await userById(authorId) : undefined;
+  if (!author) return { ok: false, error: "Pick an author from the CMS users list." };
+  const count = await setEntriesAuthor(kind, ids, author.id, allowed);
+  return { ok: true, count, author };
+};
+
 export const setEntriesStatus = async (
   kind: Kind,
   ids: number[],

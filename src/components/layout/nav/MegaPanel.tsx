@@ -80,8 +80,9 @@ function Promo({ promo, onLink }: { promo: NavPromo; onLink: OnLink }) {
   const cta = promoCta(promo, useOnHome());
   return (
     <div className={cn(s.cell, s.promo)}>
-      {/* The AptaCloud logo sits on the dark card as the transparent white version, with no white box (client, 2026-11-20). */}
-      <div className={cn(s.promoLogo, promo.logo === "mark" && s.promoLogoBare)}>
+      {/* The AptaCloud logo (and any other logo marked logoBare) sits on the dark card as a transparent
+          white mark, with no white box (client, 2026-11-20; extended 2026-12-01). */}
+      <div className={cn(s.promoLogo, (promo.logo === "mark" || promo.logoBare) && s.promoLogoBare)}>
         {promo.logo === "mark" ? (
           <Logo height={26} theme="light" />
         ) : (

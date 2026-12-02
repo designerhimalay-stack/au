@@ -8,6 +8,7 @@
 // Pages not rebuilt yet still use the fixed template (extras.ts).
 import Site from "../../layouts/Site.astro";
 import { BRAND } from "../../brand/brand";
+import { siteOrigin } from "../../lib/site-url";
 import { REGION } from "../../brand/regions";
 import { getService, isNoindex } from "../../data/services";
 import { EMPTY_CMS, type CmsData } from "../../data/cms";
@@ -167,8 +168,7 @@ const jsonLd = [
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: homeUrl },
-      { "@type": "ListItem", position: 2, name: category.name },
-      { "@type": "ListItem", position: 3, name: page.name, item: pageUrl },
+      { "@type": "ListItem", position: 2, name: page.name, item: pageUrl },
     ],
   },
   company
@@ -178,7 +178,7 @@ const jsonLd = [
         name: page.seo.title,
         description: page.seo.description,
         url: pageUrl,
-        publisher: { "@type": "Organization", name: BRAND.name, url: `https://${BRAND.contact.website}`, email: BRAND.contact.email },
+        publisher: { "@type": "Organization", name: BRAND.name, url: siteOrigin(), email: BRAND.contact.email },
       }
     : {
         "@context": "https://schema.org",
@@ -191,7 +191,7 @@ const jsonLd = [
         provider: {
           "@type": "Organization",
           name: BRAND.name,
-          url: `https://${BRAND.contact.website}`,
+          url: siteOrigin(),
           email: BRAND.contact.email,
         },
       },

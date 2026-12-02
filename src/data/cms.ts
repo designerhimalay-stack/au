@@ -9,7 +9,15 @@ export type CmsPost = {
   date: string;
   modified: string;
   excerpt: string;
+  /** Bylines: the CMS user on the post (users.first_name/last_name), or the legacy
+   *  free-text name stored in the entry body when no user is linked. Empty when neither. */
   author: string;
+  /** The linked user's bio and photo, shown in the byline block. Empty when not set. */
+  authorBio: string;
+  /** "/media/<id>" for the linked user's photo, or null. */
+  authorImage: string | null;
+  /** The linked user's name as a URL slug ("jane-doe"), for /blog/author/<slug>/. Empty without a user. */
+  authorSlug: string;
   words: number;
   minutes: number;
   toc: { id: string; text: string }[];

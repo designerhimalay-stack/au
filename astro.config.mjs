@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { usSpelling } from "./tools/region/spelling.mjs";
 import { auTerms } from "./tools/region/au-terms.mjs";
+import { siteOrigin } from "./tools/site-url.mjs";
 
 // Touch screens keep :hover after a tap, so every hover rule only applies on
 // devices that can really hover.
@@ -67,7 +68,7 @@ const postRedirects = (slugs) => Object.fromEntries(slugs.map((s) => [`/blogs/${
 // The US site's old WordPress pages that have no page of their own (checked against
 // aptacloud.com's page sitemap, 2026-12-01). Pages that repeat a service go to that
 // service's page; hubs go to About or the home page; the industries outside the three
-// verticals go to the home page. NetSuite (not offered) has no redirect. The segment solution
+// verticals go to the home page. NetSuite (not offered) goes to the home page. The segment solution
 // pages (/ai-consulting-for-insurance/ and the rest) are built: regional/us-pages.ts.
 /** @type {Record<string, string>} */
 const LEGACY_US = {
@@ -89,8 +90,14 @@ const LEGACY_US = {
   "/company": "/about-us/",
   "/why-choose-us": "/about-us/",
   "/contact": "/#contact",
-  // NetSuite is not offered: its old URLs (/netsuite/...) are left to answer 404, so
-  // search engines drop them (owner decision, 2026-12-02).
+  // NetSuite is not offered, so its old URLs go to the home page rather than a 404: the
+  // owner's redirect sheet (Dec 2026) sends them home, which keeps inbound links working.
+  "/netsuite": "/",
+  "/netsuite/for-small-businesses": "/",
+  "/netsuite/implementation": "/",
+  "/netsuite/integration": "/",
+  "/netsuite/migration": "/",
+  "/netsuite/support": "/",
   "/industry/banking": "/",
   "/industry/financial-services": "/",
   "/industry/healthcare": "/",
@@ -138,9 +145,9 @@ const base = BASES[region].replace(/\/$/, "");
 const redirects = Object.fromEntries(Object.entries(LEGACY[region] ?? {}).map(([from, to]) => [from, `${base}${to}`]));
 
 export default defineConfig({
-  // Production address (client P0, 2026-11-20): canonicals, hreflang, sitemap, and social
-  // previews point to aptacloud.com (US at /, /au/, /in/). Keep in step with SITE_ORIGIN in src/brand/regions.ts.
-  site: "https://aptacloud.com",
+  // The public origin for canonicals, hreflang, sitemaps and social previews. Read from SITE_URL
+  // (src/lib/site-url.ts); no domain is hardcoded here. US is at /, the others at /au/, /in/, /uae/.
+  site: siteOrigin(),
   base: BASES[region],
   // Static pages, plus a small server for the pages that list the admin's content (blog, events, white
   // papers, sitemaps): those are rendered per request from Postgres. `npm start` mounts it (tools/serve-dist.mjs).

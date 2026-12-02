@@ -26,6 +26,8 @@ export type NavPromo = {
   /** Logo image path, or "mark" for the brand mark. */
   logo: string;
   logoAlt: string;
+  /** True when the logo image is already white-on-transparent and needs no white card behind it (client, 2026-12-01). */
+  logoBare?: boolean;
   eyebrow: string;
   title: string;
   text: string;
@@ -84,8 +86,9 @@ const APPMOD_PROMO: NavPromo = {
 
 // Client, 2026-11-20: Dynamics 365 is the core Microsoft service to sell, so it is the highlighted one.
 const MS_PROMO: NavPromo = {
-  logo: "/images/microsoft/dynamics-365.svg",
+  logo: "/images/microsoft/dynamics-365-white.svg",
   logoAlt: "Microsoft Dynamics 365",
+  logoBare: true,
   eyebrow: "Certified Partner",
   title: "Microsoft Dynamics 365",
   text: "Finance, operations, sales, and service on one Microsoft platform, connected to the tools your teams already use.",
@@ -244,8 +247,9 @@ const REGIONAL_TABS: NavTab[] = ([
       links: [svc("Microsoft Dynamics 365", "services/microsoft/microsoft-dynamics-365"), svc("Microsoft Dynamics Business Central", "microsoft-dynamics-business-central")],
     },
     promo: {
-      logo: "/images/microsoft/dynamics-365.svg",
+      logo: "/images/microsoft/dynamics-365-white.svg",
       logoAlt: "Microsoft Dynamics 365",
+      logoBare: true,
       eyebrow: "Business Applications",
       title: "One System for the Business",
       text: "Dynamics 365 for growing enterprises, Business Central for SMBs, connected to the rest of Microsoft.",
@@ -372,7 +376,7 @@ const ABOUT: NavMenu = {
   label: "About",
   kind: "columns",
   lead: {
-    logo: "/images/aptacloud-logo.webp",
+    logo: "mark",
     logoAlt: BRAND.name,
     eyebrow: `About ${BRAND.name}`,
     title: "Your Path to Measurable AI ROI",

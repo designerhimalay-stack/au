@@ -24,8 +24,14 @@ const files = import.meta.glob<PostContent>("./blog/posts/*.json", { eager: true
 /** The AU build's trade terms, applied to the imported text (see src/data/blog.ts). */
 const au = (s: string): string => (REGION.id === "au" ? toAuTerms(s) : s);
 
+/** Imported copy links to articles and pages on the live WordPress site by its full domain.
+ *  Make those site-relative, so no page HTML carries a hardcoded domain and every link follows
+ *  SITE_URL when the site moves. External links (Microsoft, Gartner, ...) are left alone. */
+const SITE_LINK = /https?:\/\/(?:www\.)?aptacloud\.com(?=[/"'?#\s]|$)/gi;
+const siteLinks = (html: string): string => html.replace(SITE_LINK, "");
+
 const imported: Record<string, PostContent> = Object.fromEntries(
-  Object.values(files).map((p) => [p.slug, { ...p, excerpt: au(p.excerpt), html: au(p.html), toc: p.toc.map((t) => ({ ...t, text: au(t.text) })), faqs: p.faqs.map((f) => ({ q: au(f.q), a: au(f.a) })) }]),
+  Object.values(files).map((p) => [p.slug, { ...p, excerpt: au(p.excerpt), html: siteLinks(au(p.html)), toc: p.toc.map((t) => ({ ...t, text: au(t.text) })), faqs: p.faqs.map((f) => ({ q: au(f.q), a: au(f.a) })) }]),
 );
 
 /** Article content for a request: the imported articles plus the admin's posts, which carry their own text
@@ -35,7 +41,7 @@ export const postContentWith = (cms: CmsData): Record<string, PostContent> => ({
   ...Object.fromEntries(
     cms.posts.map((p): [string, PostContent] => [
       p.slug,
-      { slug: p.slug, source: "", title: p.title, date: p.date, modified: p.modified, excerpt: p.excerpt, words: p.words, minutes: p.minutes, toc: p.toc, faqs: p.faqs, html: p.html },
+      { slug: p.slug, source: "", title: p.title, date: p.date, modified: p.modified, excerpt: p.excerpt, words: p.words, minutes: p.minutes, toc: p.toc, faqs: p.faqs, html: siteLinks(p.html) },
     ]),
   ),
 });

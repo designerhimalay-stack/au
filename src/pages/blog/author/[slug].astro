@@ -1,0 +1,124 @@
+---
+// Author archives (/blog/author/<slug>/), following the jg-website blog: the person's photo,
+// name and bio, then every article they wrote for this region. Rendered per request from
+// Postgres; an author with no published posts in this region answers 404.
+import { notFound } from "../../../lib/not-found";
+import Site from "../../../layouts/Site.astro";
+import { BRAND, PRIMARY_CTA, asset } from "../../../brand/brand";
+import { titledWithin } from "../../../lib/seo-title";
+import { REGION } from "../../../brand/regions";
+import { loadCms } from "../../../data/cms-live";
+import { blogWith } from "../../../data/blog";
+import sec from "../../../components/service/Section.module.css";
+import s from "./author.module.css";
+
+export const prerender = false;
+
+const { slug } = Astro.params as { slug: string };
+const cms = await loadCms();
+const authored = cms.posts.filter((p) => p.authorSlug && p.authorSlug === slug);
+if (!authored.length) {
+  return notFound();
+}
+Astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+
+const first = authored[0];
+const name = first.author;
+const bio = first.authorBio;
+const image = first.authorImage;
+
+const listing = blogWith(cms);
+const cards = listing.indexPosts.filter((p) => authored.some((a) => a.slug === p.slug)).map(listing.card);
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const abs = (path: string) => new URL(path.startsWith("/media/") ? path : `${base}${path}`, Astro.site).href;
+const pageUrl = abs(`/blog/author/${slug}/`);
+
+const topics = [...new Set(cards.map((p) => p.category).filter(Boolean))].slice(0, 3);
+const description = `${cards.length} article${cards.length === 1 ? "" : "s"} by ${name} on the ${BRAND.name} blog${topics.length ? `, covering ${topics.join(", ")}` : ""}.`;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: abs("/") },
+      { "@type": "ListItem", position: 2, name: "Blog", item: abs("/blog/") },
+      { "@type": "ListItem", position: 3, name, item: pageUrl },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    name: `Articles by ${name}`,
+    description,
+    url: pageUrl,
+    mainEntity: {
+      "@type": "Person",
+      name,
+      ...(bio ? { description: bio } : {}),
+      ...(image ? { image: abs(image) } : {}),
+      url: pageUrl,
+      worksFor: { "@type": "Organization", name: BRAND.name },
+    },
+  },
+];
+---
+
+<Site title={titledWithin(`Articles by ${name}`, BRAND.name, "Blog")} description={description} jsonLd={jsonLd} image={image ?? undefined}>
+  <section class:list={[sec.section, sec.tint, s.header]} data-theme="light">
+    <div class={s.headerInner}>
+      <nav class={s.crumbs} aria-label="Breadcrumb">
+        <a href={asset("/")}>Home</a>
+        <span aria-hidden="true">/</span>
+        <a href={asset("/blog/")}>Blog</a>
+        <span aria-hidden="true">/</span>
+        <span>{name}</span>
+      </nav>
+      <div class={s.byline}>
+        {image && <img src={asset(image)} alt={name} width="96" height="96" />}
+        <div>
+          <p class={s.label}>Author</p>
+          <h1 class={s.title}>{name}</h1>
+          {bio && <p class={s.bio}>{bio}</p>}
+          <p class={s.count}>
+            {cards.length} article{cards.length === 1 ? "" : "s"} on the {BRAND.name} blog
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class:list={[sec.section, sec.light]} data-theme="light">
+    <div class={s.grid}>
+      {
+        cards.map((p) => (
+          <a href={p.url} class={s.card}>
+            <div class={s.thumb}>
+              <img src={asset(p.image)} alt="" width="640" height="427" loading="lazy" />
+            </div>
+            <p class={s.meta}>
+              <span class={s.cat}>{p.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {new Date(`${p.date}T00:00:00`).toLocaleDateString(REGION.lang, { day: "numeric", month: "long", year: "numeric" })}
+              </span>
+              {p.minutes ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{p.minutes} min read</span>
+                </>
+              ) : null}
+            </p>
+            <h2 class={s.cardTitle}>{p.title}</h2>
+            {p.excerpt && <p class={s.excerpt}>{p.excerpt}</p>}
+          </a>
+        ))
+      }
+    </div>
+    <div class={s.back}>
+      <a href={asset("/blog/")}>All articles</a>
+      <a href="#contact">{PRIMARY_CTA.label}</a>
+    </div>
+  </section>
+</Site>

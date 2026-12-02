@@ -5,12 +5,18 @@
 // astro.config.mjs, so moving to the production domain only changes the config.
 import "../styles/globals.css";
 import { BRAND, asset, brandCssVars } from "../brand/brand";
-import { REGION, REGIONS, REGION_ORDER, SITE_ORIGIN } from "../brand/regions";
+import { REGION, REGIONS, SITE_ORIGIN } from "../brand/regions";
+import { SERVICE_PAGES } from "../data/services";
+import { regionsForPath } from "../lib/region-pages";
 import { ANALYTICS } from "../brand/integrations";
+import { siteUrlSet } from "../lib/site-url";
 import { RegionSuggest } from "../components/site/RegionSuggest";
 import CookieNotice from "../components/site/CookieNotice.astro";
 
-const gtm = ANALYTICS.gtmId;
+/* Production-only integrations. SITE_URL is the single switch between a local build and a real
+   deploy (tools/site-url.mjs), the same value every absolute URL on the site is built from. */
+const live = siteUrlSet();
+const gtm = live ? ANALYTICS.gtmId : "";
 
 interface Props {
   title: string;
@@ -53,14 +59,41 @@ const website = {
   inLanguage: REGION.lang,
 };
 
-// The same page on the other regional sites (every region builds every page).
+// The same page on the other regional sites, only where it really answers (src/lib/region-pages.ts).
+// Reciprocal by construction: every region computes the set from the same data.
 const pagePath = Astro.url.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, "").length) || "/";
-const alternates = noindex
-  ? []
-  : [
-      ...REGION_ORDER.map((id) => ({ lang: REGIONS[id].lang, href: `${SITE_ORIGIN}${REGIONS[id].base}${pagePath}` })),
-      { lang: "x-default", href: `${SITE_ORIGIN}${REGIONS.us.base}${pagePath}` },
-    ];
+const pageRegions = noindex ? [] : await regionsForPath(pagePath);
+const alternates = pageRegions.length
+  ? [
+      ...pageRegions.map((id) => ({ lang: REGIONS[id].lang, href: `${SITE_ORIGIN}${REGIONS[id].base}${pagePath}` })),
+      { lang: "x-default", href: `${SITE_ORIGIN}${REGIONS[pageRegions.includes("us") ? "us" : pageRegions[0]].base}${pagePath}` },
+    ]
+  : [];
+
+// Breadcrumb trail for inner pages, from the path. A segment that is a page in the registry uses
+// that page's own name; the last crumb is this page's title.
+const breadcrumb =
+  pagePath === "/"
+    ? null
+    : {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: abs("/") },
+          ...pagePath
+            .split("/")
+            .filter(Boolean)
+            .map((part, i, parts) => {
+              const href = `/${parts.slice(0, i + 1).join("/")}`;
+              const known = SERVICE_PAGES.find((p) => p.slug === href.slice(1));
+              const name =
+                i === parts.length - 1
+                  ? title.split("|")[0].trim()
+                  : (known?.name ?? part.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
+              return { "@type": "ListItem", position: i + 2, name, item: abs(`${href}/`) };
+            }),
+        ],
+      };
 ---
 
 <!doctype html>
@@ -68,10 +101,29 @@ const alternates = noindex
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {/* Google Tag Manager (GA4 runs inside it), once ANALYTICS.gtmId is set (client P0, 2026-11-20). */}
+    {/* Google Tag Manager (GA4 runs inside it), once ANALYTICS.gtmId is set (client P0, 2026-11-20).
+        Only after the visitor accepts all cookies (src/lib/consent.ts): nothing is fetched before that,
+        and accepting in the notice loads it without a reload. */}
     {gtm && (
       <script is:inline define:vars={{ gtm }}>
-        (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer',gtm);
+        (function () {
+          var KEY = "ac-consent";
+          function chosen() { try { return window.localStorage.getItem(KEY); } catch (e) { return null; } }
+          function load() {
+            if (window.__acGtm) return;
+            window.__acGtm = 1;
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+            var j = document.createElement("script");
+            j.async = true;
+            j.src = "https://www.googletagmanager.com/gtm.js?id=" + gtm;
+            document.head.appendChild(j);
+          }
+          if (chosen() === "all") load();
+          window.addEventListener("ac:consent", function (e) {
+            if (e && e.detail === "all") load();
+          });
+        })();
       </script>
     )}
     {/* Phone, email, and WhatsApp clicks go to the dataLayer as events (picked up by GTM when installed). */}
@@ -83,7 +135,7 @@ const alternates = noindex
     {noindex && <meta name="robots" content="noindex, follow" />}
     <link rel="icon" href={asset("/favicon.svg")} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={asset("/apple-touch-icon.png")} />
-    <link rel="sitemap" type="application/xml" href={asset("/sitemap.xml")} />
+    <link rel="sitemap" type="application/xml" href={asset("/sitemap_index.xml")} />
     <meta name="application-name" content={BRAND.name} />
     <meta name="theme-color" content="#0a0a0a" />
     <style set:html={brandCssVars()} />
@@ -103,7 +155,7 @@ const alternates = noindex
         Inter 400 (body) and 600 (every heading) render first; Geist Mono is only the hero ticker. */}
     <link rel="preload" href={asset("/fonts/Inter-400.woff2")} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={asset("/fonts/Inter-600.woff2")} as="font" type="font/woff2" crossorigin />
-    {[organization, website, ...jsonLd].map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
+    {[organization, website, ...(breadcrumb && !JSON.stringify(jsonLd).includes('"BreadcrumbList"') ? [breadcrumb] : []), ...jsonLd].map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
     <!-- Reveal content starts hidden (opacity 0.001) until the island JS shows it. Fail open:
          keep it hidden only while JS runs, drop the gate if the motion code never loads
          (blocked scripts, proxies), and always show it when printing. -->
@@ -111,12 +163,23 @@ const alternates = noindex
     <style is:inline>html:not([data-motion]) [style*="opacity:0.001"]{opacity:1!important;transform:none!important;filter:none!important}@media print{[style*="opacity:0.001"]{opacity:1!important;transform:none!important;filter:none!important}}</style>
   </head>
   <body>
-    {gtm && (
-      <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${gtm}`} height="0" width="0" style="display:none;visibility:hidden" /></noscript>
-    )}
+    {/* No noscript GTM iframe: it would load the tag for every visitor with JS off, before consent. */}
     <a href="#main" class="skip-link">Skip to content</a>
     <slot />
     <CookieNotice />
     <RegionSuggest client:idle current={REGION.id} pagePath={pagePath} />
+    {/* AptaBook AI booking widget, exactly as supplied. Production only, like GTM above. */}
+    {live && (
+      <Fragment
+        set:html={`<!-- AI Booking Widget -->
+<script>
+  window.AIBookingWidgetConfig = {
+    token: "eb2dcfd07899b5ef6646fd9909e7afef87d16fc716f2be0cffba13596c103e66",
+    baseUrl: "https://aptabook.com"
+  };
+</script>
+<script src="https://aptabook.com/widget.js" async></script>`}
+      />
+    )}
   </body>
 </html>

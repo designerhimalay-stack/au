@@ -1,0 +1,305 @@
+---
+export const prerender = false;
+
+import Shell from "@/layouts/Shell.astro";
+import { withBase } from "@/lib/paths";
+import { allowedRegions, canSeeEntry } from "@/cms/access";
+import { entryById } from "@/cms/db";
+import { deleteComments, listCommentsForPost, setCommentHidden } from "@/cms/comments";
+import { currentUser } from "@/cms/session";
+import { isRegion, publicPath, regionMeta } from "@/cms/regions";
+
+/* One blog post's comments. Reached from the comment icon on the post's row in the blog list
+   (src/pages/admin/content/[kind]/index.astro), which shows the icon only when the post has
+   comments. There is no all-comments screen. */
+
+const user = await currentUser(Astro.cookies);
+if (!user) return Astro.redirect(withBase("/admin/login/"));
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id < 1) return new Response(null, { status: 404 });
+
+const entry = await entryById(id);
+// Blog posts only, and only one this person may see.
+if (!entry || entry.kind !== "blog" || !canSeeEntry(user, entry.regions)) {
+  return new Response(null, { status: 404 });
+}
+
+// The regions of this post the person may moderate.
+const reach = entry.regions.filter((region) => allowedRegions(user).includes(region));
+
+let flash = "";
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const ids = form
+    .getAll("ids")
+    .map((value) => Number(value))
+    .filter((value) => Number.isInteger(value) && value > 0);
+  const action = String(form.get("action") ?? "");
+
+  if (!ids.length) error = "Select at least one comment.";
+  else if (action === "hide") {
+    const n = await setCommentHidden(ids, true, reach);
+    flash = `Hid ${n} comment${n === 1 ? "" : "s"}.`;
+  } else if (action === "unhide") {
+    const n = await setCommentHidden(ids, false, reach);
+    flash = `Restored ${n} comment${n === 1 ? "" : "s"}.`;
+  } else if (action === "delete") {
+    const n = await deleteComments(ids, reach);
+    flash = `Deleted ${n} comment${n === 1 ? "" : "s"}.`;
+  }
+
+  if (!error) {
+    return Astro.redirect(withBase(`/admin/comments/${id}/`) + (flash ? `?ok=${encodeURIComponent(flash)}` : ""));
+  }
+}
+
+flash = flash || Astro.url.searchParams.get("ok") || "";
+
+const all = await listCommentsForPost(entry.slug, reach);
+const hidden = all.filter((comment) => comment.hidden).length;
+
+const fmt = (value: Date) =>
+  value.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** The live page for this post on one region's site. */
+const postHref = (region: string) => (isRegion(region) ? publicPath(region, "blog", entry.slug) : "");
+---
+
+<Shell title="Comments" user={user}>
+  <div class="page-head">
+    <div>
+      <p class="cm-back"><a href={withBase("/admin/content/blog/")}>← All posts</a></p>
+      <h1>Comments</h1>
+      <p class="lede">
+        On <strong>{entry.title}</strong>. Posted straight from the post and live at once. Hide one to take it off the
+        site (the record stays), or delete it for good.
+      </p>
+    </div>
+  </div>
+
+  {flash && <p class="ok">{flash}</p>}
+  {error && <p class="error">{error}</p>}
+
+  <p class="cm-count">
+    {all.length} comment{all.length === 1 ? "" : "s"}
+    {hidden ? ` (${hidden} hidden)` : ""}
+  </p>
+
+  {
+    all.length > 0 ? (
+      <form method="post" data-comments-form>
+        <div class="cm-bulk">
+          <button class="ghost sm" type="submit" name="action" value="hide" data-bulk>
+            Hide
+          </button>
+          <button class="ghost sm" type="submit" name="action" value="unhide" data-bulk>
+            Restore
+          </button>
+          <button class="danger sm" type="submit" name="action" value="delete" data-bulk data-bulk-delete>
+            Delete
+          </button>
+        </div>
+
+        <ul class="cm-list">
+          {all.map((comment) => (
+            <li class="cm-item">
+              <label class="cm-pick">
+                <input type="checkbox" name="ids" value={String(comment.id)} data-row-check />
+                <span class="sr">Select the comment from {comment.author_name}</span>
+              </label>
+              <div class="cm-body">
+                <p class="cm-meta">
+                  <span class="cm-author">{comment.author_name}</span>
+                  <span class="cm-email">{comment.author_email}</span>
+                  <span aria-hidden="true">·</span>
+                  <time datetime={comment.created_at.toISOString()}>{fmt(comment.created_at)}</time>
+                  {comment.hidden && <span class="cm-hidden">Hidden</span>}
+                </p>
+                <p class="cm-text">{comment.body}</p>
+              </div>
+              <div class="cm-actions">
+                <button class="cm-act" type="submit" name="action" value={comment.hidden ? "unhide" : "hide"} form={`c-${comment.id}`}>
+                  {comment.hidden ? "Restore" : "Hide"}
+                </button>
+                <button class="cm-act is-danger" type="submit" name="action" value="delete" form={`c-${comment.id}`} data-row-delete>
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </form>
+    ) : (
+      <div class="empty-state">
+        <p>No comments on this post yet. They appear here as soon as a visitor posts one.</p>
+      </div>
+    )
+  }
+
+  {
+    all.map((comment) => (
+      <form id={`c-${comment.id}`} method="post" class="sr" aria-hidden="true">
+        <input type="hidden" name="ids" value={String(comment.id)} />
+      </form>
+    ))
+  }
+
+  {
+    reach.length > 0 && (
+      <p class="cm-count">
+        View it live:{" "}
+        {reach.map((region, i) => (
+          <>
+            {i > 0 && ", "}
+            <a href={postHref(region)} target="_blank" rel="noopener noreferrer">
+              {regionMeta(region).label}
+            </a>
+          </>
+        ))}
+      </p>
+    )
+  }
+
+  <script>
+    const form = document.querySelector("[data-comments-form]");
+    if (form instanceof HTMLFormElement) {
+      const boxes = () => [...form.querySelectorAll("[data-row-check]")].filter((el): el is HTMLInputElement => el instanceof HTMLInputElement);
+      const bulk = [...form.querySelectorAll("[data-bulk]")].filter((el): el is HTMLButtonElement => el instanceof HTMLButtonElement);
+
+      const sync = () => {
+        const any = boxes().some((box) => box.checked);
+        for (const button of bulk) button.disabled = !any;
+      };
+      form.addEventListener("change", sync);
+      sync();
+
+      document.querySelectorAll("[data-row-delete], [data-bulk-delete]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          if (!window.confirm("Delete this comment? This cannot be undone.")) event.preventDefault();
+        });
+      });
+    }
+  </script>
+
+  <style>
+    .cm-back {
+      font-size: 13px;
+      margin: 0 0 6px;
+    }
+
+    .cm-count {
+      color: var(--cms-muted);
+      font-size: 13px;
+      margin: 0 0 12px;
+    }
+
+    .cm-bulk {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .cm-bulk button:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    .cm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .cm-item {
+      align-items: flex-start;
+      background: var(--cms-surface);
+      border: 1px solid var(--cms-border);
+      border-radius: var(--cms-radius);
+      display: grid;
+      gap: 14px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      padding: 14px 16px;
+    }
+
+    .cm-pick {
+      display: flex;
+      padding-top: 2px;
+    }
+
+    .cm-body {
+      min-width: 0;
+    }
+
+    .cm-meta {
+      align-items: center;
+      color: var(--cms-muted);
+      display: flex;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .cm-author {
+      color: var(--cms-text);
+      font-weight: 600;
+    }
+
+    .cm-email {
+      color: var(--cms-subtle);
+    }
+
+    .cm-hidden {
+      background: var(--cms-warn-soft);
+      border-radius: 999px;
+      color: #7a5b00;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 8px;
+    }
+
+    .cm-text {
+      color: var(--cms-text);
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 8px 0 0;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+
+    .cm-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .cm-act {
+      background: none;
+      border: 1px solid var(--cms-border);
+      border-radius: var(--cms-radius-sm);
+      color: var(--cms-text);
+      cursor: pointer;
+      font: inherit;
+      font-size: 12.5px;
+      padding: 4px 10px;
+    }
+
+    .cm-act:hover {
+      border-color: var(--cms-border-strong);
+    }
+
+    .cm-act.is-danger {
+      color: var(--cms-danger);
+    }
+
+    .cm-act.is-danger:hover {
+      background: var(--cms-danger-soft);
+      border-color: var(--cms-danger);
+    }
+  </style>
+</Shell>

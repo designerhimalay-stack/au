@@ -98,7 +98,7 @@ export function BlogIndex({ tone, posts: POSTS }: { tone: Tone; posts: Post[] })
                       <Photo src={p.image} alt="" tone="color" sizes="120px" className={s.photo} />
                     </div>
                     <div>
-                      <Meta post={p} />
+                      <Meta post={p} minutes />
                       <h3 className={s.alsoName}>{p.title}</h3>
                     </div>
                   </a>

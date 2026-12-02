@@ -1,9 +1,8 @@
-// The live sites send /sitemap.xml to /sitemap_index.xml; so does this one.
+// The live sites send /sitemap.xml to /sitemap_index.xml; so does this one (region-relative).
 import type { APIRoute } from "astro";
+import { REGION } from "../brand/regions";
 
 export const prerender = false;
 
-export const GET: APIRoute = ({ site }) => {
-  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  return new Response(null, { status: 301, headers: { Location: new URL(`${base}/sitemap_index.xml`, site).pathname } });
-};
+export const GET: APIRoute = () =>
+  new Response(null, { status: 301, headers: { Location: `${REGION.base}/sitemap_index.xml` } });

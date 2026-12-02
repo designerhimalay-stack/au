@@ -6,7 +6,7 @@
 import { Photo } from "@/components/ui/Photo";
 import { Reveal } from "@/components/ui/Reveal";
 import { asset } from "@/brand/brand";
-import { getPost, postImage, postUrl, type PostCard } from "@/data/blog";
+import { getPost, postImage, postUrl, POST_META, type PostCard } from "@/data/blog";
 import type { Block } from "@/data/services/types";
 import { cn } from "@/lib/utils";
 import { ArrowUpRight, Icon } from "../Icon";
@@ -33,6 +33,7 @@ export function Posts({ block, tone, cards }: { block: PostsBlock; tone: Tone; c
             const p = cards?.[it.slug] ?? getPost(it.slug);
             const href = cards?.[it.slug]?.url ?? postUrl(it.slug);
             const image = cards?.[it.slug]?.image ?? postImage(it.slug);
+            const minutes = cards?.[it.slug]?.minutes || POST_META[it.slug]?.minutes;
             return (
               <Reveal key={it.slug} y={28} duration={0.9} delay={i * 0.07} className={s.cell}>
                 <a href={href} className={cn(s.card, "photo-host")}>
@@ -43,6 +44,12 @@ export function Posts({ block, tone, cards }: { block: PostsBlock; tone: Tone; c
                     <p className={s.meta}>
                       <span className={s.cat}>{p.category}</span>
                       <span>{fmt(p.date)}</span>
+                      {minutes ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{minutes} min read</span>
+                        </>
+                      ) : null}
                     </p>
                     <h3 className={s.title}>{p.title}</h3>
                     <ReadMore link className={s.summary}>{it.summary}</ReadMore>
